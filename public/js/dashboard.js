@@ -957,8 +957,21 @@ function openWifiFormModal() {
 
 let invoiceItems = [];
 let invoiceRowCounter = 0;
+// invoiceSaved: the invoice exists in the DB (it stays editable - changes
+//   are sent with "Update Invoice", or automatically before Print/Download).
+// invoiceDirty: something changed since the last save.
+// invoiceOutputMode: briefly true while printing / capturing the JPEG, so
+//   the sheet renders as clean locked text exactly like before.
 let invoiceSaved = false;
+let invoiceDirty = false;
+let invoiceOutputMode = false;
 let currentInvoiceId = null;
+
+const INVOICE_FORM_FIELD_IDS = [
+  'invCustomerName', 'invCustomerMobile', 'invCustomerAddress',
+  'invProjectLocation', 'invInstallType', 'invPaymentMode', 'invDate',
+  'invDiscount', 'invAdvance'
+];
 
 // These two lines always sit at the bottom of every new invoice. The user
 // fills in the quantity / unit price by hand; the names are fixed and can't
@@ -983,6 +996,7 @@ function warrantyText(years) {
 function initInvoiceModal() {
   document.getElementById('invoiceBtn').addEventListener('click', openInvoiceModal);
   document.getElementById('invoiceCloseBtn').addEventListener('click', () => {
+    if (invoiceDirty && !confirm('You have changes that are not saved. Close anyway?')) return;
     document.getElementById('invoiceModal').classList.remove('open');
   });
 
@@ -1022,9 +1036,23 @@ function initInvoiceModal() {
   });
 
   document.getElementById('invSaveBtn').addEventListener('click', saveInvoice);
-  document.getElementById('invPrintBtn').addEventListener('click', () => window.print());
+  document.getElementById('invPrintBtn').addEventListener('click', printInvoice);
   document.getElementById('invDownloadBtn').addEventListener('click', downloadInvoiceImage);
-  document.getElementById('invNewBtn').addEventListener('click', resetInvoiceForm);
+  document.getElementById('invNewBtn').addEventListener('click', () => {
+    if (invoiceDirty && !confirm('You have changes that are not saved. Start a new invoice anyway?')) return;
+    resetInvoiceForm();
+  });
+
+  // Any edit to a saved invoice marks it as changed, so "Update Invoice"
+  // lights up and Print/Download save the new values first.
+  // (Listening on the whole modal also catches the Regular/New customer radios.)
+  const modal = document.getElementById('invoiceModal');
+  const onFieldEdit = (e) => {
+    if (e.target.id === 'invStockSearch') return;
+    markInvoiceDirty();
+  };
+  modal.addEventListener('input', onFieldEdit);
+  modal.addEventListener('change', onFieldEdit);
 
   document.getElementById('invoiceItemsBody').addEventListener('input', (e) => {
     const tr = e.target.closest('tr');
@@ -1064,8 +1092,16 @@ function openInvoiceModal() {
   document.getElementById('invoiceModal').classList.add('open');
 }
 
+function markInvoiceDirty() {
+  if (!invoiceSaved || invoiceOutputMode || invoiceDirty) return;
+  invoiceDirty = true;
+  checkInvoiceUnlock();
+}
+
 function resetInvoiceForm() {
   invoiceSaved = false;
+  invoiceDirty = false;
+  invoiceOutputMode = false;
   invoiceItems = [];
   invoiceRowCounter = 0;
   currentInvoiceId = null;
@@ -1087,14 +1123,11 @@ function resetInvoiceForm() {
   document.getElementById('invNoValue').textContent = 'DRAFT';
   document.getElementById('invMakerValue').textContent = (currentUser && currentUser.username) || '—';
 
-  [
-    'invCustomerName', 'invCustomerMobile', 'invCustomerAddress',
-    'invProjectLocation', 'invInstallType', 'invPaymentMode', 'invDate',
-    'invDiscount', 'invAdvance'
-  ].forEach((id) => { document.getElementById(id).disabled = false; });
+  INVOICE_FORM_FIELD_IDS.forEach((id) => { document.getElementById(id).disabled = false; });
 
   document.getElementById('invClearBtn').style.display = '';
   document.getElementById('invSaveBtn').style.display = '';
+  document.getElementById('invSaveBtn').textContent = '💾 Save Invoice';
   document.getElementById('invPrintBtn').style.display = 'none';
   document.getElementById('invDownloadBtn').style.display = 'none';
   document.getElementById('invNewBtn').style.display = 'none';
@@ -1132,10 +1165,12 @@ function checkInvoiceUnlock() {
   // Something is actually worth invoicing once at least one line has a price.
   const hasPricedLine = invoiceItems.some((it) => Number(it.unit_price) > 0);
 
-  document.getElementById('invoiceLockNotice').style.display = unlocked || invoiceSaved ? 'none' : 'block';
-  document.getElementById('invStockSearch').disabled = !unlocked || invoiceSaved;
-  document.getElementById('invAddBlankBtn').disabled = !unlocked || invoiceSaved;
-  document.getElementById('invSaveBtn').disabled = !unlocked || !hasPricedLine || invoiceSaved;
+  document.getElementById('invoiceLockNotice').style.display = unlocked ? 'none' : 'block';
+  document.getElementById('invStockSearch').disabled = !unlocked;
+  document.getElementById('invAddBlankBtn').disabled = !unlocked;
+  // A saved invoice only needs "Update Invoice" once something has changed.
+  document.getElementById('invSaveBtn').disabled =
+    !unlocked || !hasPricedLine || (invoiceSaved && !invoiceDirty);
 }
 
 function renderInvoiceItems() {
@@ -1150,27 +1185,27 @@ function renderInvoiceItems() {
   empty.style.display = 'none';
 
   tbody.innerHTML = invoiceItems.map((it, idx) => {
-    const lock = invoiceSaved ? 'disabled' : '';
     const years = Number(it.warranty_years) || 0;
-    const nameLock = invoiceSaved || it.fixed ? 'disabled' : '';
-    const warrantyCell = invoiceSaved
+    const nameLock = it.fixed ? 'disabled' : '';
+    const asText = invoiceOutputMode;
+    const warrantyCell = asText
       ? `<span class="inv-war-text${years > 0 ? '' : ' is-nw'}">${warrantyText(years)}</span>`
       : `<select data-field="warranty_years">` +
           WARRANTY_OPTIONS.map((y) =>
             `<option value="${y}"${y === years ? ' selected' : ''}>${warrantyText(y)}</option>`
           ).join('') +
         `</select>`;
-    // Saved invoices show plain text (wraps long names, and renders cleanly
-    // in the downloaded JPEG - inputs get clipped by html2canvas on phones).
-    const descCell = invoiceSaved
+    // While printing / downloading, lines show plain text (wraps long names,
+    // and renders cleanly in the JPEG - inputs get clipped by html2canvas on phones).
+    const descCell = asText
       ? `<span class="inv-cell-text inv-desc-text">${escapeHtml(it.item_name)}</span>`
       : `<input type="text" data-field="item_name" value="${escapeHtml(it.item_name)}" placeholder="Item description" ${nameLock}>`;
-    const qtyCell = invoiceSaved
+    const qtyCell = asText
       ? `<span class="inv-cell-text">${escapeHtml(String(it.quantity))}</span>`
-      : `<input type="number" min="1" data-field="quantity" value="${it.quantity}" ${lock}>`;
-    const unitCell = invoiceSaved
+      : `<input type="number" min="1" data-field="quantity" value="${it.quantity}">`;
+    const unitCell = asText
       ? `<span class="inv-cell-text">${formatRs(it.unit_price).replace('Rs ', '')}</span>`
-      : `<input type="number" min="0" step="0.01" data-field="unit_price" value="${it.unit_price}" ${lock}>`;
+      : `<input type="number" min="0" step="0.01" data-field="unit_price" value="${it.unit_price}">`;
     return `
     <tr data-row-id="${it.rowId}">
       <td class="c-no">${idx + 1}</td>
@@ -1179,7 +1214,7 @@ function renderInvoiceItems() {
       <td class="c-qty">${qtyCell}</td>
       <td class="c-unit">${unitCell}</td>
       <td class="c-tot invoice-row-total">${formatRs((Number(it.quantity) || 0) * (Number(it.unit_price) || 0))}</td>
-      <td class="c-rm no-print">${invoiceSaved || it.fixed ? '' : '<button type="button" class="invoice-row-remove" title="Remove">✕</button>'}</td>
+      <td class="c-rm no-print">${asText || it.fixed ? '' :'<button type="button" class="invoice-row-remove" title="Remove">✕</button>'}</td>
     </tr>
   `;
   }).join('');
@@ -1195,13 +1230,12 @@ function isRegularCustomer() {
 // Regular Customer: discount box is locked to 10% of the subtotal.
 // New Customer: discount box is free for manual entry.
 function applyCustomerTypeDiscount() {
-  if (invoiceSaved) return;
   document.getElementById('invDiscount').readOnly = isRegularCustomer();
 }
 
 function recalcInvoiceTotals() {
   const subtotal = invoiceItems.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unit_price) || 0), 0);
-  if (!invoiceSaved && isRegularCustomer()) {
+  if (!invoiceOutputMode && isRegularCustomer()) {
     document.getElementById('invDiscount').value = Math.round(subtotal * REGULAR_CUSTOMER_DISCOUNT_RATE * 100) / 100;
   }
   const discount = Number(document.getElementById('invDiscount').value) || 0;
@@ -1236,6 +1270,7 @@ function addInvoiceItem(product) {
   document.getElementById('invStockSearch').value = '';
   document.getElementById('invStockResults').innerHTML = '';
 
+  markInvoiceDirty();
   renderInvoiceItems();
   recalcInvoiceTotals();
 }
@@ -1244,6 +1279,7 @@ function removeInvoiceItem(rowId) {
   const item = invoiceItems.find((it) => it.rowId === rowId);
   if (!item || item.fixed) return;
   invoiceItems = invoiceItems.filter((it) => it.rowId !== rowId);
+  markInvoiceDirty();
   renderInvoiceItems();
   recalcInvoiceTotals();
 }
@@ -1276,11 +1312,8 @@ async function searchInvoiceStock(keyword) {
   }
 }
 
-async function saveInvoice() {
-  const errorText = document.getElementById('invoiceFormError');
-  errorText.textContent = '';
-
-  const payload = {
+function buildInvoicePayload() {
+  return {
     customer_name: document.getElementById('invCustomerName').value.trim(),
     customer_mobile: document.getElementById('invCustomerMobile').value.trim(),
     customer_address: document.getElementById('invCustomerAddress').value.trim(),
@@ -1296,37 +1329,80 @@ async function saveInvoice() {
     advance_paid: Number(document.getElementById('invAdvance').value) || 0,
     created_by: currentUser.username
   };
+}
 
+// First save creates the invoice (POST); after that the same button reads
+// "Update Invoice" and overwrites the saved record (PUT), keeping its number.
+// Returns true when the invoice in the DB matches what's on screen.
+async function saveInvoice() {
+  const errorText = document.getElementById('invoiceFormError');
+  errorText.textContent = '';
+  const saveBtn = document.getElementById('invSaveBtn');
+  const payload = buildInvoicePayload();
+
+  saveBtn.disabled = true;
   try {
-    const invoice = await API.post('/invoices', payload);
+    const isUpdate = invoiceSaved;
+    const invoice = isUpdate
+      ? await API.put('/invoices/' + currentInvoiceId, payload)
+      : await API.post('/invoices', payload);
     enterInvoiceSavedMode(invoice);
-    setStatus(`Invoice #${invoice.id} saved for ${invoice.customer_name}.`);
+    setStatus(`Invoice #${invoice.id} ${isUpdate ? 'updated' : 'saved'} for ${invoice.customer_name}.`);
+    return true;
   } catch (err) {
     errorText.textContent = err.message;
+    checkInvoiceUnlock();
+    return false;
   }
+}
+
+// Print / Download always use the latest values: unsaved edits are saved first.
+async function ensureInvoiceSaved() {
+  if (!invoiceSaved) return false;
+  if (!invoiceDirty) return true;
+  return saveInvoice();
 }
 
 function enterInvoiceSavedMode(invoice) {
   invoiceSaved = true;
+  invoiceDirty = false;
   currentInvoiceId = invoice.id;
 
   document.getElementById('invNoValue').textContent = `INV-${String(invoice.id).padStart(6, '0')}`;
 
-  [
-    'invCustomerName', 'invCustomerMobile', 'invCustomerAddress',
-    'invProjectLocation', 'invInstallType', 'invPaymentMode', 'invDate',
-    'invDiscount', 'invAdvance', 'invStockSearch', 'invAddBlankBtn'
-  ].forEach((id) => { document.getElementById(id).disabled = true; });
-  document.querySelectorAll('input[name="invCustomerType"]').forEach((r) => { r.disabled = true; });
-
-  document.getElementById('invoiceLockNotice').style.display = 'none';
   document.getElementById('invClearBtn').style.display = 'none';
-  document.getElementById('invSaveBtn').style.display = 'none';
+  document.getElementById('invSaveBtn').style.display = '';
+  document.getElementById('invSaveBtn').textContent = '💾 Update Invoice';
   document.getElementById('invPrintBtn').style.display = '';
   document.getElementById('invDownloadBtn').style.display = '';
   document.getElementById('invNewBtn').style.display = '';
 
   renderInvoiceItems();
+  checkInvoiceUnlock();
+}
+
+// Lock the sheet into its clean "printed" look (disabled fields, text cells)
+// for printing / JPEG capture, then hand it back fully editable.
+function setInvoiceOutputMode(on) {
+  invoiceOutputMode = on;
+  INVOICE_FORM_FIELD_IDS.forEach((id) => { document.getElementById(id).disabled = on; });
+  renderInvoiceItems();
+  if (!on) checkInvoiceUnlock();
+}
+
+async function printInvoice() {
+  if (!(await ensureInvoiceSaved())) return;
+  setInvoiceOutputMode(true);
+  let restored = false;
+  const restore = () => {
+    if (restored) return;
+    restored = true;
+    setInvoiceOutputMode(false);
+  };
+  window.addEventListener('afterprint', restore, { once: true });
+  window.print();
+  // Some mobile browsers don't fire afterprint; never leave the form locked.
+  setTimeout(restore, 1500);
 }
 
 // html2canvas draws <input>/<select> as a single clipped line, which on
@@ -1391,6 +1467,8 @@ async function downloadInvoiceImage() {
   btn.textContent = '⏳ Preparing...';
 
   try {
+    if (!(await ensureInvoiceSaved())) return;
+    setInvoiceOutputMode(true);
     const doc = document.getElementById('invoiceDoc');
     const scale = 2;
     let contentHeight = doc.offsetHeight;
@@ -1422,6 +1500,7 @@ async function downloadInvoiceImage() {
   } catch (err) {
     alert('Could not generate the invoice image: ' + err.message);
   } finally {
+    if (invoiceOutputMode) setInvoiceOutputMode(false);
     btn.disabled = false;
     btn.textContent = originalText;
   }

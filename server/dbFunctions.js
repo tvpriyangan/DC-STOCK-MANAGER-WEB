@@ -222,7 +222,7 @@ const DatabaseFunctions = {
     const typePatterns = {
       used: ["Stock OUT :%"],
       in: ["Stock IN :%"],
-      invoice: ["Created Invoice%"],
+      invoice: ["Created Invoice%", "Updated Invoice%"],
       product: ["Added Product%", "Updated Product%", "Deleted Product%"],
     };
     if (typePatterns[type]) {
@@ -230,7 +230,9 @@ const DatabaseFunctions = {
       params.push(...typePatterns[type]);
     }
     if (hideAdminInvoices) {
-      where.push(`NOT (activity LIKE 'Created Invoice%' AND username IN (${ADMIN_USERNAMES_SQL}))`);
+      where.push(
+        `NOT ((activity LIKE 'Created Invoice%' OR activity LIKE 'Updated Invoice%') AND username IN (${ADMIN_USERNAMES_SQL}))`
+      );
     }
     if (where.length) sql += ` WHERE ${where.join(" AND ")} `;
     sql += ` ORDER BY id DESC LIMIT ?`;
@@ -431,6 +433,104 @@ const DatabaseFunctions = {
         advance_paid,
         balance_due: balanceDue,
         created_by,
+        items,
+      };
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  },
+
+  // Overwrites a saved invoice's header and replaces all its line items,
+  // keeping the same invoice number and original maker (created_by).
+  // Returns null if the invoice doesn't exist or this user may not see it.
+  async updateInvoice(
+    id,
+    { customer_name, customer_mobile, customer_address, invoice_date, items, discount, advance_paid },
+    updated_by,
+    includeAdminInvoices = true
+  ) {
+    const subtotal = items.reduce((sum, it) => sum + it.quantity * it.unit_price, 0);
+    const finalAmount = Math.max(subtotal - discount, 0);
+    const balanceDue = finalAmount - advance_paid;
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      let findSql = `SELECT id, created_by FROM invoices WHERE id=?`;
+      if (!includeAdminInvoices) findSql += ` AND created_by NOT IN (${ADMIN_USERNAMES_SQL})`;
+      findSql += ` FOR UPDATE`;
+      const [found] = await conn.query(findSql, [id]);
+      if (!found[0]) {
+        await conn.rollback();
+        return null;
+      }
+      const invoiceId = found[0].id;
+      const createdBy = found[0].created_by;
+
+      await conn.query(
+        `
+        UPDATE invoices
+        SET customer_name=?, customer_mobile=?, customer_address=?, invoice_date=?,
+            subtotal=?, discount=?, final_amount=?, advance_paid=?, balance_due=?
+        WHERE id=?
+      `,
+        [
+          customer_name,
+          customer_mobile,
+          customer_address,
+          invoice_date,
+          subtotal,
+          discount,
+          finalAmount,
+          advance_paid,
+          balanceDue,
+          invoiceId,
+        ]
+      );
+
+      await conn.query(`DELETE FROM invoice_items WHERE invoice_id=?`, [invoiceId]);
+      for (const it of items) {
+        await conn.query(
+          `
+          INSERT INTO invoice_items
+            (invoice_id, product_id, item_name, warranty, quantity, unit_price, line_total)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `,
+          [
+            invoiceId,
+            it.product_id || null,
+            it.item_name,
+            it.warranty || "",
+            it.quantity,
+            it.unit_price,
+            it.quantity * it.unit_price,
+          ]
+        );
+      }
+
+      await conn.query(`INSERT INTO activity_log (username, activity) VALUES (?, ?)`, [
+        updated_by,
+        `Updated Invoice #${invoiceId} : ${customer_name} (Rs. ${finalAmount.toFixed(2)})`,
+      ]);
+
+      await conn.commit();
+
+      return {
+        id: invoiceId,
+        customer_name,
+        customer_mobile,
+        customer_address,
+        invoice_date,
+        subtotal,
+        discount,
+        final_amount: finalAmount,
+        advance_paid,
+        balance_due: balanceDue,
+        created_by: createdBy,
         items,
       };
     } catch (err) {
