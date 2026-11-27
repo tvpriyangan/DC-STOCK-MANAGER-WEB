@@ -1334,6 +1334,23 @@ button {
   height: 34px;
   border-bottom: 1px solid #8896ab;
   margin-bottom: 4px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+/* Director's signature - only on invoices made by an Admin (.signed). */
+.inv-sign-img {
+  display: none;
+  height: 84px;
+  max-width: 100%;
+  object-fit: contain;
+  margin-bottom: -4px;
+}
+.inv-sign.signed .inv-sign-line {
+  height: auto;
+}
+.inv-sign.signed .inv-sign-img {
+  display: block;
 }
 .inv-sign-cap {
   font-size: 10.5px;

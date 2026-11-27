@@ -1098,7 +1098,13 @@ function markInvoiceDirty() {
   checkInvoiceUnlock();
 }
 
+// The Director's signature image appears only on invoices made by an Admin.
+function setInvoiceSignature(show) {
+  document.getElementById('invSign').classList.toggle('signed', !!show);
+}
+
 function resetInvoiceForm() {
+  setInvoiceSignature(((currentUser && currentUser.role) || '').trim().toLowerCase() === 'admin');
   invoiceSaved = false;
   invoiceDirty = false;
   invoiceOutputMode = false;
@@ -1574,6 +1580,7 @@ async function openInvoiceForViewing(id) {
   try {
     const invoice = await API.get('/invoices/' + id);
     resetInvoiceForm();
+    setInvoiceSignature(invoice.created_by_admin);
 
     document.getElementById('invCustomerName').value = invoice.customer_name;
     document.getElementById('invCustomerMobile').value = invoice.customer_mobile;

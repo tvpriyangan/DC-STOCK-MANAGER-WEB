@@ -339,11 +339,14 @@ const DatabaseFunctions = {
   },
 
   async getInvoiceById(id, includeAdminInvoices = true) {
-    let sql = `SELECT * FROM invoices WHERE id=?`;
+    // created_by_admin drives the Director's signature image on the invoice.
+    let sql = `SELECT *, (created_by IN (${ADMIN_USERNAMES_SQL})) AS created_by_admin
+               FROM invoices WHERE id=?`;
     if (!includeAdminInvoices) sql += ` AND created_by NOT IN (${ADMIN_USERNAMES_SQL})`;
     const [headerRows] = await pool.query(sql, [id]);
     const header = headerRows[0];
     if (!header) return null;
+    header.created_by_admin = Number(header.created_by_admin) === 1;
     const [items] = await pool.query(
       `SELECT product_id, item_name, warranty, quantity, unit_price, line_total
        FROM invoice_items WHERE invoice_id=?`,
