@@ -1352,6 +1352,11 @@ button {
 .inv-sign.signed .inv-sign-img {
   display: block;
 }
+/* The signature image already carries the name and title. */
+.inv-sign.signed .inv-sign-name,
+.inv-sign.signed .inv-sign-role {
+  display: none;
+}
 .inv-sign-cap {
   font-size: 10.5px;
   color: #5b6b85;
