@@ -1580,16 +1580,15 @@ button {
 
 @media (max-width: 720px) {
   :root {
-    --header-h: 100px;
+    --header-h: 144px;
   }
 
   .menu-toggle {
     display: inline-block;
   }
 
-  /* Two rows on phones: ☰ / logo / title / stock value on top, and the
-     action buttons (incl. Logout) on their own full-width row below, so
-     none of them get pushed off-screen. */
+  /* Three rows on phones: ☰ / logo / title on top, the small action
+     buttons (incl. Logout) below, and a long "New Bill" button last. */
   .app-header {
     flex-wrap: wrap;
     align-content: center;
@@ -1608,20 +1607,23 @@ button {
   .header-actions {
     order: 99;
     flex: 1 1 100%;
-    gap: 4px;
-    height: 40px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .header-actions::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    gap: 6px 4px;
   }
   .header-actions .btn {
     flex: 1 0 auto;
+    height: 40px;
     padding: 6px 8px;
     font-size: 11px;
     white-space: nowrap;
+  }
+  .header-actions .new-bill-btn {
+    order: 99;
+    flex: 1 1 100%;
+    height: 40px;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
   }
 
 
@@ -1670,10 +1672,10 @@ button {
 /* Phones: icon-only header buttons so all six (incl. Logout) fit in one
    row. The full name is still in each button's title / long-press. */
 @media (max-width: 600px) {
-  .header-actions .btn-label {
+  .header-actions .btn:not(.new-bill-btn) .btn-label {
     display: none;
   }
-  .header-actions .btn {
+  .header-actions .btn:not(.new-bill-btn) {
     flex: 1 1 0;
     min-width: 0;
     padding: 8px 4px;
