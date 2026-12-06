@@ -7,6 +7,7 @@
    ========================================== */
 
 :root {
+  --header-h: 60px;
   --bg: #1e1e1e;
   --sidebar: #111111;
   --card: #2b2b2b;
@@ -26,9 +27,13 @@
   box-sizing: border-box;
 }
 
-html,
-body {
+/* "clip" (not "hidden") on body: "hidden" on both html and body turns body
+   into its own scroll box, which silently breaks the sticky header. */
+html {
   overflow-x: hidden;
+}
+body {
+  overflow-x: clip;
 }
 
 body {
@@ -205,7 +210,7 @@ button {
   align-items: center;
   gap: 10px;
   background: var(--card);
-  height: 60px;
+  height: var(--header-h);
   padding: 0 14px;
   position: sticky;
   top: 0;
@@ -310,7 +315,7 @@ button {
 
 .app-layout {
   display: flex;
-  min-height: calc(100vh - 60px);
+  min-height: calc(100vh - var(--header-h));
 }
 
 .sidebar {
@@ -404,10 +409,6 @@ button {
   font-weight: bold;
   font-size: 16px;
 }
-.welcome-mid {
-  color: #2ecc71;
-  font-weight: bold;
-}
 .welcome-right {
   display: flex;
   flex-direction: column;
@@ -453,12 +454,41 @@ button {
   gap: 8px;
   margin-bottom: 14px;
   align-items: center;
-  position: sticky;
-  top: 60px;
-  z-index: 20;
   background: var(--bg);
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
+}
+
+/* Shown (by initStickyActions) only after the toolbar has scrolled away. */
+.sticky-actions {
+  position: fixed;
+  top: calc(var(--header-h) + 8px);
+  right: 14px;
+  z-index: 25;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(30, 30, 30, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+.sticky-actions.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.sticky-actions .btn {
+  white-space: nowrap;
+}
+@media print {
+  .sticky-actions {
+    display: none !important;
+  }
 }
 
 .search-input {
@@ -1527,13 +1557,23 @@ button {
 }
 
 @media (max-width: 720px) {
+  :root {
+    --header-h: 100px;
+  }
+
   .menu-toggle {
     display: inline-block;
   }
 
+  /* Two rows on phones: ☰ / logo / title / stock value on top, and the
+     action buttons (incl. Logout) on their own full-width row below, so
+     none of them get pushed off-screen. */
   .app-header {
-    gap: 6px;
-    padding: 0 8px;
+    flex-wrap: wrap;
+    align-content: center;
+    column-gap: 6px;
+    row-gap: 6px;
+    padding: 4px 8px;
   }
   .header-logo {
     width: 32px;
@@ -1544,27 +1584,28 @@ button {
   }
 
   .header-actions {
+    order: 99;
+    flex: 1 1 100%;
     gap: 4px;
+    height: 40px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
-  .header-actions .btn {
-    padding: 6px 8px;
-    font-size: 11px;
-  }
-
-  .valuation-pill {
-    padding: 5px 10px;
-    gap: 5px;
-  }
-  .valuation-pill-label {
+  .header-actions::-webkit-scrollbar {
     display: none;
   }
-  .valuation-pill-value {
-    font-size: 13px;
+  .header-actions .btn {
+    flex: 1 0 auto;
+    padding: 6px 8px;
+    font-size: 11px;
+    white-space: nowrap;
   }
+
 
   .sidebar {
     position: fixed;
-    top: 60px;
+    top: var(--header-h);
     left: 0;
     bottom: 0;
     z-index: 60;
@@ -1579,7 +1620,7 @@ button {
   .sidebar-overlay.open {
     display: block;
     position: fixed;
-    inset: 60px 0 0 0;
+    inset: var(--header-h) 0 0 0;
     background: rgba(0, 0, 0, 0.5);
     z-index: 50;
   }
@@ -1604,6 +1645,21 @@ button {
   }
 }
 
+/* Phones: icon-only header buttons so all six (incl. Logout) fit in one
+   row. The full name is still in each button's title / long-press. */
+@media (max-width: 600px) {
+  .header-actions .btn-label {
+    display: none;
+  }
+  .header-actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 4px;
+    font-size: 18px;
+    line-height: 1;
+  }
+}
+
 @media (max-width: 480px) {
   .card-grid {
     grid-template-columns: 1fr 1fr;
@@ -1616,14 +1672,6 @@ button {
 
   .header-title {
     font-size: 12px;
-  }
-  .header-actions .btn-label {
-    display: none;
-  }
-  .header-actions .btn {
-    padding: 8px;
-    font-size: 16px;
-    line-height: 1;
   }
 
   /* Drop the least-critical columns so the main product table fits

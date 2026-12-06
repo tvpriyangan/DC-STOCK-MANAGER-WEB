@@ -90,7 +90,7 @@ DEALLOCATE PREPARE stmt;
 -- ---------------- wifi_numbers ----------------
 -- Internal wifi/sim lookup, imported once from wifi_numbers.csv via
 -- wifi_numbers_import.sql. Powers the "Wifi Numbers" search dialog
--- (Admin, and the user "thanusi", only).
+-- (any logged-in user can search; only Admin can add).
 CREATE TABLE IF NOT EXISTS wifi_numbers (
     id INT AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(20),

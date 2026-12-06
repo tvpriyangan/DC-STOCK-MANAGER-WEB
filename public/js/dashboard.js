@@ -27,15 +27,11 @@ let selectedUserId = null;
 function applyRolePermissions() {
   const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
   // Invoice History is shown to everyone; staff just don't get Admin-made invoices.
-  ['addBtn', 'updateBtn', 'deleteBtn', 'usersBtn', 'customerBillBtn', 'valuationBtn'].forEach((id) => {
+  // Customer Bill and Wifi Numbers are shown to everyone too, but only Admin
+  // gets their "Add" buttons (see openCustomerBillModal / openWifiModal).
+  ['addBtn', 'updateBtn', 'deleteBtn', 'usersBtn', 'valuationBtn'].forEach((id) => {
     document.getElementById(id).style.display = isAdmin ? '' : 'none';
   });
-
-  // Wifi Numbers: Admin, plus the specific user "thanusi", even though
-  // thanusi is a regular User role - everyone else stays hidden from it.
-  const username = (currentUser.username || '').trim().toLowerCase();
-  const canSeeWifi = isAdmin || username === 'thanusi';
-  document.getElementById('wifiBtn').style.display = canSeeWifi ? '' : 'none';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -43,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initHeader();
   initSidebar();
   initToolbar();
+  initStickyActions();
   initProductModal();
   initStockModal();
   initHistoryModal();
@@ -318,6 +315,39 @@ function setStatus(text) {
 }
 
 // ================= TOOLBAR =================
+
+// Once the main toolbar scrolls out of view, show a small fixed bar with
+// just Update / Delete / Stock. Admin sees all three; other users only see
+// Stock, because Update/Delete are hidden for them in applyRolePermissions.
+function initStickyActions() {
+  const bar = document.getElementById('stickyActions');
+  const toolbar = document.querySelector('.toolbar');
+  const header = document.querySelector('.app-header');
+  const buttons = bar.querySelectorAll('[data-target]');
+
+  buttons.forEach((btn) => {
+    const twin = document.getElementById(btn.dataset.target);
+    btn.style.display = twin.style.display === 'none' ? 'none' : '';
+    btn.addEventListener('click', () => twin.click());
+  });
+
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const show = toolbar.getBoundingClientRect().bottom <= header.offsetHeight;
+    bar.classList.toggle('show', show);
+    bar.setAttribute('aria-hidden', show ? 'false' : 'true');
+  };
+  const onScroll = () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  update();
+}
 
 function initToolbar() {
   document.getElementById('addBtn').addEventListener('click', openAddProductModal);
@@ -769,6 +799,11 @@ function openCustomerBillModal() {
   document.getElementById('customerBillTableBody').innerHTML = '';
   document.getElementById('customerBillEmptyState').style.display = 'none';
   document.getElementById('customerBillTotal').textContent = 'Type a customer name or date to search.';
+
+  // Any user can search; adding bills is Admin only (requireAdmin on POST).
+  const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
+  document.getElementById('customerBillAddBtn').style.display = isAdmin ? '' : 'none';
+
   document.getElementById('customerBillModal').classList.add('open');
   document.getElementById('customerBillSearch').focus();
 }
@@ -873,8 +908,8 @@ function openWifiModal() {
   document.getElementById('wifiEmptyState').style.display = 'none';
   document.getElementById('wifiTotal').textContent = 'Type a code, number or name to search.';
 
-  // Adding wifi numbers is Admin only, even though thanusi can also
-  // search this modal - see requireAdmin on POST /api/wifi-numbers.
+  // Any user can search; adding wifi numbers is Admin only
+  // (requireAdmin on POST /api/wifi-numbers).
   const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
   document.getElementById('wifiAddBtn').style.display = isAdmin ? '' : 'none';
 

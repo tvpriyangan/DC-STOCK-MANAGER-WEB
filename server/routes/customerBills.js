@@ -1,13 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../dbFunctions");
+const requireAuth = require("../middleware/requireAuth");
 const requireAdmin = require("../middleware/requireAdmin");
 
-// Admin-only, same as user management - regular staff don't get this button.
-router.use(requireAdmin);
-
 // GET /api/customer-bills/search?q=keyword
-router.get("/search", async (req, res) => {
+// Any logged-in user can search; only Admin can add (see POST below).
+router.get("/search", requireAuth, async (req, res) => {
   try {
     const q = (req.query.q || "").trim();
     if (!q) return res.json([]);
@@ -18,8 +17,8 @@ router.get("/search", async (req, res) => {
   }
 });
 
-// POST /api/customer-bills - Admin only (whole router is gated above).
-router.post("/", async (req, res) => {
+// POST /api/customer-bills - Admin only.
+router.post("/", requireAdmin, async (req, res) => {
   const { customer_name, bill_date } = req.body;
 
   if (!customer_name || !customer_name.trim()) {

@@ -1,12 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../dbFunctions");
-const requireWifiAccess = require("../middleware/requireWifiAccess");
+const requireAuth = require("../middleware/requireAuth");
 const requireAdmin = require("../middleware/requireAdmin");
 
 // GET /api/wifi-numbers/search?q=keyword
-// Admin, and the user "thanusi", only - see requireWifiAccess.
-router.get("/search", requireWifiAccess, async (req, res) => {
+// Any logged-in user can search; only Admin can add (see POST below).
+router.get("/search", requireAuth, async (req, res) => {
   try {
     const q = (req.query.q || "").trim();
     if (!q) return res.json([]);
