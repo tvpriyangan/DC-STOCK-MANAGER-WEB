@@ -715,6 +715,16 @@ button {
   width: auto;
 }
 
+.image-upload-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.image-upload-actions .btn {
+  flex: 1;
+  font-size: 13px;
+}
+
 .image-preview-box {
   margin-top: 10px;
   background: #fff;

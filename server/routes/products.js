@@ -10,10 +10,9 @@ const pool = require('../db');
 const requireAdmin = require('../middleware/requireAdmin');
 const requireAuth = require('../middleware/requireAuth');
 
-// Product images are pre-uploaded to public/images via GitHub (see
-// routes/images.js), not uploaded through this API - the catalog is fixed,
-// so Add/Update just stores whichever filename the person picked from the
-// dropdown (e.g. "images/dvr_camera.jpg").
+// Product images live in public/images (in GitHub). Add/Update just stores
+// the path - either one picked from the dropdown or one returned by
+// POST /api/images/upload (see routes/images.js), e.g. "images/dvr_camera.jpg".
 
 // ---------- DASHBOARD COUNTS ----------
 router.get('/dashboard/counts', async (req, res) => {

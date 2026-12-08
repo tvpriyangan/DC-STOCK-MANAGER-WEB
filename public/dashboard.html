@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=23">
+<link rel="stylesheet" href="css/style.css?v=24">
 </head>
 <body class="app-body">
 
@@ -186,15 +186,21 @@
         <label>Created By</label>
         <input type="text" id="productCreatedBy" value="Admin">
 
-        <label>Product Image (already in your images folder)</label>
+        <label>Product Image</label>
         <select id="productImageSelect">
           <option value="">-- No Image --</option>
         </select>
+        <div class="image-upload-actions">
+          <button type="button" class="btn btn-blue" id="takePhotoBtn">📷 Take Photo</button>
+          <button type="button" class="btn btn-blue" id="choosePhotoBtn">🖼️ Upload Image</button>
+          <input type="file" id="takePhotoInput" accept="image/*" capture="environment" hidden>
+          <input type="file" id="choosePhotoInput" accept="image/*" hidden>
+        </div>
         <div class="image-preview-box" id="imagePreviewBox">
           <span id="imagePreviewText">No Image</span>
           <img id="imagePreviewImg" style="display:none;">
         </div>
-        <p class="hint-text">Don't see your image? Add the file to <code>public/images/</code> in your GitHub repo, push, and reopen this form.</p>
+        <p class="hint-text" id="imageUploadHint">Pick an existing image, or take/upload a new photo. New photos are shrunk and saved to <code>public/images/</code> in GitHub when you press Save.</p>
 
         <div id="productCommentWrap">
           <label>Comment <span class="required-mark">*</span></label>
@@ -667,6 +673,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=21"></script>
+  <script src="js/dashboard.js?v=22"></script>
 </body>
 </html>

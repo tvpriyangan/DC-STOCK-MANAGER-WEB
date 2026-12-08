@@ -440,12 +440,82 @@ async function loadAvailableImages() {
   select.value = current || '';
 }
 
+// A photo taken/picked in the form, already shrunk, waiting to be uploaded
+// when the person presses Save (so cancelling never leaves a stray file).
+let pendingPhoto = null; // { blob, previewUrl }
+
+function clearPendingPhoto() {
+  if (pendingPhoto) URL.revokeObjectURL(pendingPhoto.previewUrl);
+  pendingPhoto = null;
+}
+
+// Shrinks a photo to at most 1000px on its longest side as a JPEG (~100-250 KB),
+// so 100+ product photos stay small in the GitHub repo.
+function compressImage(file, maxSide = 1000, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // transparent PNGs get a white background, not black
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Could not process the image.'))),
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('This image format is not supported. Please use a JPG or PNG photo.'));
+    };
+    img.src = url;
+  });
+}
+
+async function handlePhotoChosen(input) {
+  const file = input.files && input.files[0];
+  input.value = ''; // let the same file be picked again later
+  if (!file) return;
+
+  const errorText = document.getElementById('productFormError');
+  errorText.textContent = '';
+  try {
+    const blob = await compressImage(file);
+    clearPendingPhoto();
+    pendingPhoto = { blob, previewUrl: URL.createObjectURL(blob) };
+    document.getElementById('productImageSelect').value = '';
+    updateImagePreview();
+    setStatus(`New photo ready (${Math.round(blob.size / 1024)} KB). Press Save to upload it.`);
+  } catch (err) {
+    errorText.textContent = err.message;
+  }
+}
+
+async function uploadPendingPhoto(productName) {
+  const form = new FormData();
+  form.append('product_name', productName);
+  form.append('image', pendingPhoto.blob, 'photo.jpg');
+  const result = await API.post('/images/upload', form, true);
+  return result.image_path;
+}
+
 function updateImagePreview() {
   const select = document.getElementById('productImageSelect');
   const box = document.getElementById('imagePreviewImg');
   const text = document.getElementById('imagePreviewText');
 
-  if (select.value) {
+  if (pendingPhoto) {
+    box.src = pendingPhoto.previewUrl;
+    box.style.display = 'block';
+    text.style.display = 'none';
+  } else if (select.value) {
     box.src = select.value;
     box.style.display = 'block';
     text.style.display = 'none';
@@ -461,8 +531,21 @@ function initProductModal() {
   const cancelBtn = document.getElementById('productCancelBtn');
   const imageSelect = document.getElementById('productImageSelect');
 
-  cancelBtn.addEventListener('click', () => overlay.classList.remove('open'));
-  imageSelect.addEventListener('change', updateImagePreview);
+  cancelBtn.addEventListener('click', () => {
+    clearPendingPhoto();
+    overlay.classList.remove('open');
+  });
+  imageSelect.addEventListener('change', () => {
+    clearPendingPhoto(); // picking an existing image replaces a new photo
+    updateImagePreview();
+  });
+
+  const takeInput = document.getElementById('takePhotoInput');
+  const chooseInput = document.getElementById('choosePhotoInput');
+  document.getElementById('takePhotoBtn').addEventListener('click', () => takeInput.click());
+  document.getElementById('choosePhotoBtn').addEventListener('click', () => chooseInput.click());
+  takeInput.addEventListener('change', () => handlePhotoChosen(takeInput));
+  chooseInput.addEventListener('change', () => handlePhotoChosen(chooseInput));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -488,7 +571,22 @@ function initProductModal() {
       }
     }
 
+    const saveBtn = form.querySelector('button[type="submit"]');
+    saveBtn.disabled = true;
     try {
+      if (pendingPhoto) {
+        setStatus('Uploading photo...');
+        try {
+          payload.image_path = await uploadPendingPhoto(payload.product_name);
+        } catch (err) {
+          throw new Error('Photo upload failed: ' + err.message);
+        }
+        clearPendingPhoto();
+        // Keep the new image selected if Save fails below and is retried.
+        await loadAvailableImages();
+        imageSelect.value = payload.image_path;
+      }
+
       if (id) {
         await API.put('/products/' + id, payload);
         setStatus('Product updated successfully.');
@@ -501,6 +599,9 @@ function initProductModal() {
       await loadDashboardCounts();
     } catch (err) {
       errorText.textContent = err.message;
+      setStatus('Ready');
+    } finally {
+      saveBtn.disabled = false;
     }
   });
 }
@@ -511,6 +612,7 @@ async function openAddProductModal() {
   document.getElementById('productId').value = '';
   document.getElementById('productFormError').textContent = '';
   document.getElementById('productCommentWrap').hidden = false;
+  clearPendingPhoto();
   await loadAvailableImages();
   document.getElementById('productImageSelect').value = '';
   updateImagePreview();
@@ -529,6 +631,7 @@ async function openUpdateProductModal(p) {
   document.getElementById('productFormError').textContent = '';
   document.getElementById('productCommentWrap').hidden = true;
 
+  clearPendingPhoto();
   await loadAvailableImages();
   document.getElementById('productImageSelect').value = p.image_path || '';
   updateImagePreview();

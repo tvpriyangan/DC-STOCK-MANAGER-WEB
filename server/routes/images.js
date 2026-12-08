@@ -1,31 +1,135 @@
 // routes/images.js
-// Lists image files already present in public/images (e.g. the 50 product
-// images already pushed to GitHub) so the Add/Update Product form can offer
-// them in a dropdown instead of requiring a fresh upload each time.
+// GET  /api/images         - image files in public/images, for the
+//                            Add/Update Product dropdown (local disk plus
+//                            anything uploaded to GitHub since the last deploy)
+// POST /api/images/upload  - Admin only: a photo taken/picked in the app is
+//                            saved to public/images in the GitHub repo and on
+//                            this server's disk, and its path is returned
+//
+// serveFromGitHub is used by server.js for /images/<file> requests that the
+// static folder can't answer (a photo uploaded after the last deploy).
 
 const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const multer = require('multer');
 const requireAuth = require('../middleware/requireAuth');
+const requireAdmin = require('../middleware/requireAdmin');
+const github = require('../githubImages');
 
 const imagesDir = path.join(__dirname, '..', '..', 'public', 'images');
-const validExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+const validExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'];
+const mimeByExt = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif',
+};
+const uploadMime = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
-router.get('/', requireAuth, (req, res) => {
+// The browser shrinks photos to ~100-300 KB before sending; 3 MB is a
+// generous ceiling for anything that slips through uncompressed.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024 } });
+
+function isSafeImageName(name) {
+  return (
+    typeof name === 'string' &&
+    !name.includes('/') && !name.includes('\\') && !name.startsWith('.') &&
+    validExt.includes(path.extname(name).toLowerCase())
+  );
+}
+
+function slugify(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50) || 'product';
+}
+
+router.get('/', requireAuth, async (req, res) => {
   try {
     fs.mkdirSync(imagesDir, { recursive: true });
+    const names = new Set(fs.readdirSync(imagesDir));
 
-    const files = fs
-      .readdirSync(imagesDir)
-      .filter((f) => validExt.includes(path.extname(f).toLowerCase()))
-      .sort();
+    if (github.isConfigured()) {
+      try {
+        (await github.listImages()).forEach((n) => names.add(n));
+      } catch (err) {
+        console.error('Could not list GitHub images:', err.message);
+      }
+    }
 
-    res.json(files);
+    res.json([...names].filter(isSafeImageName).sort((a, b) => a.localeCompare(b)));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
+router.post('/upload', requireAdmin, (req, res, next) => {
+  upload.single('image')(req, res, (err) => {
+    if (err) {
+      const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Image is too large (max 3 MB).' : 'Could not read the image.';
+      return res.status(400).json({ error: msg });
+    }
+    next();
+  });
+}, async (req, res) => {
+  if (!github.isConfigured()) {
+    return res.status(503).json({
+      error: 'Image upload is not set up yet: add GITHUB_TOKEN to the server settings.',
+    });
+  }
+  if (!req.file) {
+    return res.status(400).json({ error: 'Please choose an image.' });
+  }
+  const ext = uploadMime[req.file.mimetype];
+  if (!ext) {
+    return res.status(400).json({ error: 'Only JPG, PNG or WebP images can be uploaded.' });
+  }
+
+  const filename = `${slugify(req.body.product_name)}-${Date.now().toString(36)}${ext}`;
+
+  try {
+    await github.commitImage(filename, req.file.buffer, req.user.username);
+    github.forgetListCache();
+
+    // Also keep a copy on this server so it shows at once, without a redeploy.
+    try {
+      fs.mkdirSync(imagesDir, { recursive: true });
+      fs.writeFileSync(path.join(imagesDir, filename), req.file.buffer);
+    } catch (err) {
+      console.error('Could not cache uploaded image locally:', err.message);
+    }
+
+    res.status(201).json({ image_path: 'images/' + filename });
+  } catch (err) {
+    console.error(err);
+    res.status(502).json({ error: 'Could not save the image to GitHub. Please try again.' });
+  }
+});
+
+// Fallback for /images/<file>: fetch it from GitHub, keep a local copy, serve it.
+async function serveFromGitHub(req, res, next) {
+  const name = req.params.name;
+  if (!github.isConfigured() || !isSafeImageName(name)) return next();
+
+  try {
+    const buffer = await github.fetchImage(name);
+    if (!buffer) return next();
+    try {
+      fs.writeFileSync(path.join(imagesDir, name), buffer);
+    } catch (err) {
+      console.error('Could not cache image locally:', err.message);
+    }
+    res.set('Content-Type', mimeByExt[path.extname(name).toLowerCase()]);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(buffer);
+  } catch (err) {
+    console.error(err);
+    next();
+  }
+}
+
 module.exports = router;
+module.exports.serveFromGitHub = serveFromGitHub;

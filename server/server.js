@@ -28,6 +28,9 @@ app.use(express.urlencoded({ extended: true }));
 // NOTE: in this repo, "public" sits next to "server" (not inside it),
 // so we go up one level from this file's folder to find it.
 app.use(express.static(path.join(__dirname, '..', 'public')));
+// Product photos uploaded from the app after the last deploy aren't on this
+// server's disk yet: fetch those from the GitHub repo instead.
+app.get('/images/:name', imageRoutes.serveFromGitHub);
 
 // API routes
 app.use('/api/auth', authRoutes);
