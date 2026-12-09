@@ -94,6 +94,7 @@
         <button class="btn btn-red" id="deleteBtn">🗑 Delete</button>
         <button class="btn btn-cyan" id="refreshBtn">🔄 Refresh</button>
         <button class="btn btn-orange" id="stockBtn">📦 Stock</button>
+        <button class="btn btn-blue" id="imageBtn">📷 Image</button>
         <button class="btn btn-purple" id="historyBtn">📜 History</button>
         <button class="btn btn-red" id="outOfStockBtn">⚠ Out of Stock</button>
         <input type="search" id="searchInput" class="search-input" placeholder="🔍 Search products...">
@@ -106,6 +107,7 @@
         <button class="btn btn-blue btn-sm" data-target="updateBtn">✏️ Update</button>
         <button class="btn btn-red btn-sm" data-target="deleteBtn">🗑 Delete</button>
         <button class="btn btn-orange btn-sm" data-target="stockBtn">📦 Stock</button>
+        <button class="btn btn-blue btn-sm" data-target="imageBtn">📷 Image</button>
       </div>
 
       <div class="table-detail-layout">
@@ -191,14 +193,14 @@
           <option value="">-- No Image --</option>
         </select>
         <div class="image-upload-actions">
-          <button type="button" class="btn btn-blue" id="takePhotoBtn">📷 Take Photo</button>
-          <button type="button" class="btn btn-blue" id="choosePhotoBtn">🖼️ Upload Image</button>
-          <input type="file" id="takePhotoInput" accept="image/*" capture="environment" hidden>
-          <input type="file" id="choosePhotoInput" accept="image/*" hidden>
+          <button type="button" class="btn btn-blue" id="productTakePhotoBtn">📷 Take Photo</button>
+          <button type="button" class="btn btn-blue" id="productChoosePhotoBtn">🖼️ Upload Image</button>
+          <input type="file" id="productTakePhotoInput" accept="image/*" capture="environment" hidden>
+          <input type="file" id="productChoosePhotoInput" accept="image/*" hidden>
         </div>
-        <div class="image-preview-box" id="imagePreviewBox">
-          <span id="imagePreviewText">No Image</span>
-          <img id="imagePreviewImg" style="display:none;">
+        <div class="image-preview-box">
+          <span id="productImagePreviewText">No Image</span>
+          <img id="productImagePreviewImg" style="display:none;">
         </div>
         <p class="hint-text" id="imageUploadHint">Pick an existing image, or take/upload a new photo. New photos are shrunk and saved to <code>public/images/</code> in GitHub when you press Save.</p>
 
@@ -242,6 +244,41 @@
         </table>
       </div>
       <p id="valuationError" class="error-text"></p>
+    </div>
+  </div>
+
+  <!-- ===================== PRODUCT IMAGE MODAL (all users) ===================== -->
+  <div id="imageModal" class="modal-overlay">
+    <div class="modal modal-narrow">
+      <h3>📷 PRODUCT IMAGE</h3>
+      <form id="imageForm">
+        <input type="hidden" id="imageProductId">
+        <label>Product</label>
+        <input type="text" id="imageProductName" readonly>
+
+        <label>Image</label>
+        <select id="imageImageSelect">
+          <option value="">-- No Image --</option>
+        </select>
+        <div class="image-upload-actions">
+          <button type="button" class="btn btn-blue" id="imageTakePhotoBtn">📷 Take Photo</button>
+          <button type="button" class="btn btn-blue" id="imageChoosePhotoBtn">🖼️ Upload Image</button>
+          <input type="file" id="imageTakePhotoInput" accept="image/*" capture="environment" hidden>
+          <input type="file" id="imageChoosePhotoInput" accept="image/*" hidden>
+        </div>
+        <div class="image-preview-box">
+          <span id="imageImagePreviewText">No Image</span>
+          <img id="imageImagePreviewImg" style="display:none;">
+        </div>
+        <p class="hint-text">New photos are shrunk and saved to <code>public/images/</code> in GitHub when you press Save.</p>
+
+        <p id="imageFormError" class="error-text"></p>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-green">💾 Save</button>
+          <button type="button" class="btn btn-gray" id="imageCancelBtn">❌ Cancel</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -673,6 +710,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=22"></script>
+  <script src="js/dashboard.js?v=23"></script>
 </body>
 </html>

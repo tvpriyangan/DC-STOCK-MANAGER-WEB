@@ -2,7 +2,7 @@
 // GET  /api/images         - image files in public/images, for the
 //                            Add/Update Product dropdown (local disk plus
 //                            anything uploaded to GitHub since the last deploy)
-// POST /api/images/upload  - Admin only: a photo taken/picked in the app is
+// POST /api/images/upload  - any logged-in user: a photo taken/picked in the app is
 //                            saved to public/images in the GitHub repo and on
 //                            this server's disk, and its path is returned
 //
@@ -15,7 +15,6 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const requireAuth = require('../middleware/requireAuth');
-const requireAdmin = require('../middleware/requireAdmin');
 const github = require('../githubImages');
 
 const imagesDir = path.join(__dirname, '..', '..', 'public', 'images');
@@ -66,7 +65,7 @@ router.get('/', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/upload', requireAdmin, (req, res, next) => {
+router.post('/upload', requireAuth, (req, res, next) => {
   upload.single('image')(req, res, (err) => {
     if (err) {
       const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Image is too large (max 3 MB).' : 'Could not read the image.';

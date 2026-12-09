@@ -210,6 +210,32 @@ router.put('/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// ---------- SET PRODUCT IMAGE (any logged-in user) ----------
+// Changes only image_path, so staff can add photos without being able to
+// edit price, stock or names (those stay Admin-only via PUT /:id).
+router.put('/:id/image', requireAuth, async (req, res) => {
+  const image_path = typeof req.body.image_path === 'string' ? req.body.image_path.trim() : '';
+  if (image_path && !/^images\/[^/\\]+$/.test(image_path)) {
+    return res.status(400).json({ error: 'Invalid image.' });
+  }
+
+  try {
+    const [rows] = await pool.query('SELECT product_name FROM product WHERE id = ?', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Product not found.' });
+
+    await pool.query('UPDATE product SET image_path = ? WHERE id = ?', [image_path, req.params.id]);
+    await pool.query(
+      `INSERT INTO activity_log (username, activity) VALUES (?, ?)`,
+      [req.user.username, `${image_path ? 'Set' : 'Removed'} Image : ${rows[0].product_name}${image_path ? ' -> ' + image_path : ''}`]
+    );
+
+    res.json({ success: true, image_path });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+});
+
 // ---------- STOCK IN / OUT ----------
 router.put('/:id/stock', requireAuth, async (req, res) => {
   const { operation, quantity } = req.body;
