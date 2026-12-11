@@ -71,7 +71,7 @@ function initHeader() {
   // Line 1: WELCOME Admin / WELCOME Technician (everyone who isn't Admin).
   // Line 2: Mr.<full name>, unless the name already starts with a title.
   const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
-  document.getElementById('welcomeText').textContent = '👋 WELCOME ' + (isAdmin ? 'Admin' : 'Technician');
+  document.getElementById('welcomeText').textContent = 'WELCOME ' + (isAdmin ? 'Admin' : 'Technician');
   const name = (currentUser.full_name || currentUser.username || '').trim();
   document.getElementById('welcomeName').textContent =
     /^(mr|mrs|ms|miss|dr)\b\.?/i.test(name) ? name : 'Mr.' + name;

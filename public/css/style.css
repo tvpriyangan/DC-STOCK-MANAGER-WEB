@@ -432,6 +432,19 @@ button {
   color: var(--cyan);
   font-weight: bold;
   font-size: 16px;
+  /* 👋 in its own column, so the W of WELCOME and the M of Mr. line up. */
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 6px;
+}
+.welcome-wave {
+  grid-row: 1;
+  grid-column: 1;
+}
+#welcomeText,
+.welcome-name {
+  grid-column: 2;
 }
 /* Second line: Mr.<full name>, in white under "WELCOME Admin/Technician". */
 .welcome-name {
