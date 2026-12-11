@@ -30,6 +30,8 @@ function applyRolePermissions() {
   // SIM Stock is fully usable by everyone (only Delete is Admin only).
   // Customer Bill and Wifi Numbers are shown to everyone too, but only Admin
   // gets their "Add" buttons (see openCustomerBillModal / openWifiModal).
+  // These start hidden in dashboard.html (so staff never see them flash up
+  // while the page loads); Admin gets them shown here.
   ['addBtn', 'updateBtn', 'deleteBtn', 'usersBtn', 'valuationBtn'].forEach((id) => {
     document.getElementById(id).style.display = isAdmin ? '' : 'none';
   });

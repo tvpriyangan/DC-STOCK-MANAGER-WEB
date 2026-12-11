@@ -23,7 +23,7 @@
       <button id="customerBillBtn" class="btn btn-dark-gray btn-sm" title="Customer Bill"><span class="btn-icon">🧾</span><span class="btn-label"> Customer Bill</span></button>
       <button id="wifiBtn" class="btn btn-dark-green btn-sm" title="Wifi Numbers"><span class="btn-icon">📶</span><span class="btn-label"> Wifi Numbers</span></button>
       <button id="simStockBtn" class="btn btn-dark-purple btn-sm" title="SIM Stock"><span class="btn-icon">📱</span><span class="btn-label"> SIM Stock</span></button>
-      <button id="usersBtn" class="btn btn-green btn-sm" title="Users"><span class="btn-icon">👥</span><span class="btn-label"> Users</span></button>
+      <button id="usersBtn" style="display:none" class="btn btn-green btn-sm" title="Users"><span class="btn-icon">👥</span><span class="btn-label"> Users</span></button>
     </div>
     <button id="logoutBtn" class="btn btn-red logout-btn" title="Logout">🚪 Logout</button>
   </header>
@@ -59,7 +59,7 @@
         <div class="welcome-left">
           <span id="welcomeText">👋 Welcome</span>
         </div>
-        <button id="valuationBtn" class="valuation-pill" title="Total value of all stock currently on hand — tap for a category breakdown">
+        <button id="valuationBtn" style="display:none" class="valuation-pill" title="Total value of all stock currently on hand — tap for a category breakdown">
           <span class="valuation-pill-label">💰 Stock Value</span>
           <span class="valuation-pill-value" id="valuationHeaderValue">Rs …</span>
         </button>
@@ -93,9 +93,9 @@
 
       <!-- Toolbar -->
       <div class="toolbar">
-        <button class="btn btn-green" id="addBtn">➕ Add</button>
-        <button class="btn btn-blue" id="updateBtn">✏️ Update</button>
-        <button class="btn btn-red" id="deleteBtn">🗑 Delete</button>
+        <button class="btn btn-green" id="addBtn" style="display:none">➕ Add</button>
+        <button class="btn btn-blue" id="updateBtn" style="display:none">✏️ Update</button>
+        <button class="btn btn-red" id="deleteBtn" style="display:none">🗑 Delete</button>
         <button class="btn btn-orange" id="stockBtn">📦 Stock</button>
         <button class="btn btn-blue" id="imageBtn">📷 Image</button>
         <button class="btn btn-red" id="outOfStockBtn">⚠ Out of Stock</button>
@@ -858,6 +858,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=28"></script>
+  <script src="js/dashboard.js?v=29"></script>
 </body>
 </html>
