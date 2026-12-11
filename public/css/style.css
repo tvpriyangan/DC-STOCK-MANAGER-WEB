@@ -1897,6 +1897,61 @@ button {
   color: #166534;
 }
 
+/* Small "requested" tag on a SIM waiting for Admin approval. */
+.sim-req-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: #fef3c7;
+  color: #92400e;
+}
+.sim-req-tag.sim-req-delete {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.sim-row-requested td {
+  opacity: 0.85;
+}
+.sim-chip-requested.active {
+  background: #b45309;
+  border-color: #b45309;
+}
+
+/* Request panel at the top of the Edit SIM window. */
+.sim-request-box {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #b45309;
+  background: #2a1f0f;
+  color: #fde68a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sim-request-box.sim-req-delete {
+  border-color: #b91c1c;
+  background: #2b1414;
+  color: #fecaca;
+}
+.sim-request-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sim-form-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #fde68a;
+}
+.sim-delete-reason {
+  margin-top: 4px;
+}
+
 /* New / Activated choice in the Add/Edit form: two big tap targets. */
 .sim-status-toggle {
   display: flex;
@@ -1984,6 +2039,11 @@ button {
     text-align: right;
     align-self: center;
   }
+  .sim-table .sim-req-tag {
+    display: block;
+    width: fit-content;
+    margin: 4px 0 0 auto;
+  }
   .sim-table .sim-number,
   .sim-table .sim-comment {
     grid-column: 1 / -1;
@@ -1999,5 +2059,301 @@ button {
   .sim-table .sim-number {
     font-size: 15px;
     letter-spacing: 0.3px;
+  }
+}
+
+/* ---------------- TOOLS: GLASS HEADER BUTTON ---------------- */
+/* A capsule of frosted amber glass with a round "medallion" holding the
+   icon, a glossy top highlight and a light sweep, so it stands apart
+   from the flat rectangular header buttons. */
+
+.tools-glass-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 16px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.14) 100%),
+    linear-gradient(135deg, rgba(255, 193, 7, 0.55), rgba(255, 111, 0, 0.35));
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -3px 8px rgba(120, 50, 0, 0.35),
+    0 0 0 1px rgba(255, 170, 0, 0.25),
+    0 4px 16px rgba(255, 152, 0, 0.45);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.6px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+/* Glossy top half. */
+.tools-glass-btn::after {
+  content: "";
+  position: absolute;
+  inset: 1px 1px 50% 1px;
+  border-radius: 999px 999px 40% 40% / 999px 999px 100% 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Light sweeping across the glass every few seconds. */
+.tools-glass-btn::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  transform: skewX(-22deg);
+  animation: tools-shine 4.5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes tools-shine {
+  0%, 62% { left: -60%; }
+  100% { left: 140%; }
+}
+
+.tools-glass-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 16px;
+  background: radial-gradient(circle at 35% 30%, #fff8e1 0%, #ffca28 45%, #e65100 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(120, 40, 0, 0.5),
+    0 0 0 2px rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  text-shadow: none;
+  transition: transform 0.25s ease;
+}
+
+.tools-glass-btn:hover {
+  filter: brightness(1.08) saturate(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -3px 8px rgba(120, 50, 0, 0.35),
+    0 0 0 1px rgba(255, 190, 0, 0.45),
+    0 6px 22px rgba(255, 152, 0, 0.65);
+}
+.tools-glass-btn:hover .tools-glass-icon {
+  transform: rotate(-15deg);
+}
+.tools-glass-btn:active {
+  transform: scale(0.96);
+}
+.tools-glass-btn:focus-visible {
+  outline: 2px solid #ffe082;
+  outline-offset: 2px;
+}
+
+.header-break {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tools-glass-btn::before {
+    animation: none;
+    display: none;
+  }
+}
+
+/* Phones/tablets: Tools sits on the bottom header row beside New Bill
+   (half each), instead of shrinking to an icon like the other buttons.
+   The empty .header-break forces that row; the smaller row-gap keeps the
+   header the same height as before. */
+@media (max-width: 720px) {
+  .header-actions {
+    row-gap: 3px;
+  }
+  .header-break {
+    display: block;
+    order: 98;
+    flex: 1 1 100%;
+    height: 0;
+  }
+  .header-actions .tools-glass-btn {
+    order: 99;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 40px;
+    justify-content: center;
+    font-size: 15px;
+  }
+  .header-actions .new-bill-btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* ---------------- TOOLS WINDOW ---------------- */
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #33302a, #1f1f1f);
+  border: 1px solid rgba(255, 193, 7, 0.25);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.tool-card:hover {
+  border-color: rgba(255, 193, 7, 0.6);
+}
+.tool-card:active {
+  transform: scale(0.98);
+}
+
+.tool-card-photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tool-card-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tool-card-noimg {
+  font-size: 42px;
+  opacity: 0.55;
+}
+
+.tool-card-name {
+  padding: 8px 10px 4px;
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-card-qty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 10px 10px;
+}
+.tool-card-count {
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffd54f;
+  min-width: 2ch;
+  text-align: center;
+}
+.tool-card-empty .tool-card-count {
+  color: #ef5350;
+}
+.tool-card-empty {
+  border-color: rgba(239, 83, 80, 0.45);
+}
+
+.tool-qty-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+.tool-qty-btn:active {
+  filter: brightness(0.8);
+}
+.tool-qty-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Add / Edit form */
+.tool-qty-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modal .tool-qty-input input[type="number"] {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tool-photo-box {
+  width: 160px;
+  height: 120px;
+  margin: 0 auto;
+  border-radius: 10px;
+  border: 2px dashed rgba(255, 193, 7, 0.5);
+  background: #1e1e1e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: center;
+  font-size: 32px;
+  color: #aaa;
+}
+.tool-photo-box small {
+  font-size: 12px;
+}
+.tool-photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #fff;
+}
+
+@media (max-width: 480px) {
+  .tools-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .tool-card-name {
+    font-size: 13px;
+  }
+  .tool-qty-btn {
+    width: 34px;
+    height: 34px;
   }
 }

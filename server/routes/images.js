@@ -4,7 +4,8 @@
 //                            anything uploaded to GitHub since the last deploy)
 // POST /api/images/upload  - any logged-in user: a photo taken/picked in the app is
 //                            saved to public/images in the GitHub repo and on
-//                            this server's disk, and its path is returned
+//                            this server's disk, and its path is returned.
+//                            Tool photos (kind=tool) are named tool-<name>-....
 //
 // serveFromGitHub is used by server.js for /images/<file> requests that the
 // static folder can't answer (a photo uploaded after the last deploy).
@@ -87,10 +88,12 @@ router.post('/upload', requireAuth, (req, res, next) => {
     return res.status(400).json({ error: 'Only JPG, PNG or WebP images can be uploaded.' });
   }
 
-  const filename = `${slugify(req.body.product_name)}-${Date.now().toString(36)}${ext}`;
+  const kind = req.body.kind === 'tool' ? 'tool' : 'product';
+  const baseName = kind === 'tool' ? 'tool-' + slugify(req.body.tool_name) : slugify(req.body.product_name);
+  const filename = `${baseName}-${Date.now().toString(36)}${ext}`;
 
   try {
-    await github.commitImage(filename, req.file.buffer, req.user.username);
+    await github.commitImage(filename, req.file.buffer, req.user.username, kind);
     github.forgetListCache();
 
     // Also keep a copy on this server so it shows at once, without a redeploy.

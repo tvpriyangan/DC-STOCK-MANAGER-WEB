@@ -53,6 +53,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initWifiFormModal();
   initSimModal();
   initSimFormModal();
+  initToolsModal();
+  initToolFormModal();
   initInvoiceModal();
   initInvoiceHistoryModal();
   initValuationModal();
@@ -1162,13 +1164,278 @@ function openWifiFormModal() {
   document.getElementById('wifiFormModal').classList.add('open');
 }
 
+// ================= TOOLS MODAL =================
+// Everyone can add tools (name, count, photo), edit them and change counts
+// with the +/- buttons. Only Admin gets Delete (requireAdmin on
+// DELETE /api/tools/:id). A new photo is shrunk here, then on Save it is
+// uploaded to public/images in the GitHub repo (like product photos) and
+// the tool keeps its path.
+
+let allTools = [];
+let editingToolId = null;  // null = adding
+let toolPhotoChange;       // undefined = keep, null = remove, Blob = new photo (not uploaded yet)
+let toolPhotoPreviewUrl = null;
+
+function initToolsModal() {
+  const overlay = document.getElementById('toolsModal');
+  document.getElementById('toolsBtn').addEventListener('click', openToolsModal);
+  document.getElementById('toolsCloseBtn').addEventListener('click', () => overlay.classList.remove('open'));
+  document.getElementById('toolsSearch').addEventListener('input', renderToolsGrid);
+
+  // One listener for every card: +/- change the count, anything else opens it.
+  document.getElementById('toolsGrid').addEventListener('click', (e) => {
+    const card = e.target.closest('.tool-card[data-id]');
+    if (!card) return;
+    const tool = allTools.find((t) => t.id === Number(card.dataset.id));
+    if (!tool) return;
+    const stepBtn = e.target.closest('[data-change]');
+    if (stepBtn) changeToolCount(tool, Number(stepBtn.dataset.change));
+    else openToolFormModal(tool);
+  });
+}
+
+function openToolsModal() {
+  document.getElementById('toolsSearch').value = '';
+  document.getElementById('toolsModal').classList.add('open');
+  loadTools();
+}
+
+async function loadTools() {
+  const total = document.getElementById('toolsTotal');
+  total.textContent = 'Loading...';
+  try {
+    allTools = await API.get('/tools');
+    renderToolsGrid();
+  } catch (err) {
+    total.textContent = 'Error loading tools: ' + err.message;
+  }
+}
+
+function toolCardHtml(t) {
+  const photo = t.image_path
+    ? `<img src="${escapeHtml(t.image_path)}" alt="${escapeHtml(t.name)}" loading="lazy">`
+    : '<span class="tool-card-noimg">🛠️</span>';
+  return `<div class="tool-card${t.quantity === 0 ? ' tool-card-empty' : ''}" data-id="${t.id}">
+    <div class="tool-card-photo">${photo}</div>
+    <div class="tool-card-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</div>
+    <div class="tool-card-qty">
+      <button type="button" class="tool-qty-btn" data-change="-1" aria-label="One less"${t.quantity === 0 ? ' disabled' : ''}>−</button>
+      <span class="tool-card-count">${t.quantity}</span>
+      <button type="button" class="tool-qty-btn" data-change="1" aria-label="One more">+</button>
+    </div>
+  </div>`;
+}
+
+function renderToolsGrid() {
+  const grid = document.getElementById('toolsGrid');
+  const empty = document.getElementById('toolsEmptyState');
+  const total = document.getElementById('toolsTotal');
+  const keyword = document.getElementById('toolsSearch').value.trim().toLowerCase();
+
+  const rows = allTools.filter((t) => !keyword || t.name.toLowerCase().includes(keyword));
+  grid.innerHTML = rows.map(toolCardHtml).join('');
+
+  if (rows.length === 0) {
+    empty.textContent = allTools.length === 0
+      ? 'No tools yet. Tap "➕ Add Tool" to add one.'
+      : 'No matching tools found.';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+  }
+  const pieces = allTools.reduce((sum, t) => sum + t.quantity, 0);
+  total.textContent = `Showing ${rows.length} of ${allTools.length} tool(s) · ${pieces} piece(s) in total · Tap a tool to edit`;
+}
+
+// +/- on a card: show the new count straight away, then save it. The
+// server changes the count in one step, so taps from two phones add up.
+async function changeToolCount(tool, change) {
+  if (change < 0 && tool.quantity <= 0) return;
+  const before = tool.quantity;
+  tool.quantity = Math.max(0, before + change);
+  renderToolsGrid();
+  try {
+    const result = await API.patch(`/tools/${tool.id}/count`, { change });
+    tool.quantity = result.quantity;
+    renderToolsGrid();
+    setStatus(`${tool.name}: count ${result.quantity}.`);
+  } catch (err) {
+    tool.quantity = before;
+    renderToolsGrid();
+    alert('Could not update the count: ' + err.message);
+  }
+}
+
+// ================= ADD / EDIT TOOL MODAL =================
+
+// Uploads a shrunk tool photo to public/images in the GitHub repo and
+// returns its path, e.g. images/tool-drill-machine-m1x2y3.jpg.
+async function uploadToolPhoto(blob, toolName) {
+  const form = new FormData();
+  form.append('kind', 'tool');
+  form.append('tool_name', toolName);
+  form.append('image', blob, 'photo.jpg');
+  try {
+    const result = await API.post('/images/upload', form, true);
+    return result.image_path;
+  } catch (err) {
+    throw new Error('Photo upload failed: ' + err.message);
+  }
+}
+
+function showToolPhoto(src) {
+  if (toolPhotoPreviewUrl && src !== toolPhotoPreviewUrl) {
+    URL.revokeObjectURL(toolPhotoPreviewUrl);
+    toolPhotoPreviewUrl = null;
+  }
+  const img = document.getElementById('toolPhotoPreview');
+  const emptyBox = document.getElementById('toolPhotoEmpty');
+  if (src) {
+    img.src = src;
+    img.style.display = '';
+    emptyBox.style.display = 'none';
+  } else {
+    img.removeAttribute('src');
+    img.style.display = 'none';
+    emptyBox.style.display = '';
+  }
+  document.getElementById('toolRemovePhotoBtn').style.display = src ? '' : 'none';
+}
+
+function initToolFormModal() {
+  const overlay = document.getElementById('toolFormModal');
+  const form = document.getElementById('toolForm');
+  const qty = document.getElementById('toolQuantity');
+  const errorText = document.getElementById('toolFormError');
+
+  document.getElementById('toolFormCancelBtn').addEventListener('click', () => overlay.classList.remove('open'));
+  document.getElementById('toolsAddBtn').addEventListener('click', () => openToolFormModal(null));
+
+  const stepQty = (change) => {
+    const current = parseInt(qty.value, 10) || 0;
+    qty.value = Math.max(0, current + change);
+  };
+  document.getElementById('toolQtyMinus').addEventListener('click', () => stepQty(-1));
+  document.getElementById('toolQtyPlus').addEventListener('click', () => stepQty(1));
+
+  // Photo: take one with the camera or choose one, shrink it, preview it.
+  // It is only uploaded on Save, so Cancel leaves no stray file in GitHub.
+  const takeInput = document.getElementById('toolTakePhotoInput');
+  const chooseInput = document.getElementById('toolChoosePhotoInput');
+  document.getElementById('toolTakePhotoBtn').addEventListener('click', () => takeInput.click());
+  document.getElementById('toolChoosePhotoBtn').addEventListener('click', () => chooseInput.click());
+  document.getElementById('toolPhotoBox').addEventListener('click', () => takeInput.click());
+  const onPhotoPicked = async (input) => {
+    const file = input.files && input.files[0];
+    input.value = ''; // lets the same photo be picked again
+    if (!file) return;
+    errorText.textContent = 'Preparing photo...';
+    try {
+      // ~800px JPEG (around 60-150 KB): clear enough to recognise the tool,
+      // small enough to keep the repo light.
+      toolPhotoChange = await compressImage(file, 800, 0.75);
+      const previewUrl = URL.createObjectURL(toolPhotoChange);
+      showToolPhoto(previewUrl);
+      toolPhotoPreviewUrl = previewUrl;
+      errorText.textContent = '';
+    } catch (err) {
+      errorText.textContent = err.message;
+    }
+  };
+  takeInput.addEventListener('change', () => onPhotoPicked(takeInput));
+  chooseInput.addEventListener('change', () => onPhotoPicked(chooseInput));
+  document.getElementById('toolRemovePhotoBtn').addEventListener('click', () => {
+    toolPhotoChange = null;
+    showToolPhoto(null);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorText.textContent = '';
+    const payload = {
+      name: document.getElementById('toolName').value.trim(),
+      quantity: parseInt(qty.value, 10)
+    };
+    if (!payload.name) {
+      errorText.textContent = 'Please enter the tool name.';
+      return;
+    }
+    if (!Number.isInteger(payload.quantity) || payload.quantity < 0) {
+      errorText.textContent = 'Count must be a whole number, 0 or more.';
+      return;
+    }
+
+    const saveBtn = document.getElementById('toolSaveBtn');
+    saveBtn.disabled = true;
+    try {
+      if (toolPhotoChange instanceof Blob) {
+        errorText.textContent = 'Uploading photo...';
+        // Keep the uploaded path, so a retry after a failed Save
+        // doesn't upload the same photo again.
+        toolPhotoChange = await uploadToolPhoto(toolPhotoChange, payload.name);
+        errorText.textContent = '';
+      }
+      if (toolPhotoChange !== undefined) payload.image_path = toolPhotoChange;
+
+      if (editingToolId) await API.put('/tools/' + editingToolId, payload);
+      else await API.post('/tools', payload);
+      overlay.classList.remove('open');
+      await loadTools();
+      setStatus(editingToolId ? `Tool ${payload.name} updated.` : `Tool ${payload.name} added.`);
+    } catch (err) {
+      errorText.textContent = err.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('toolDeleteBtn').addEventListener('click', async () => {
+    const tool = allTools.find((t) => t.id === editingToolId);
+    if (!tool || !confirm(`Delete tool "${tool.name}"? This cannot be undone.`)) return;
+    try {
+      await API.delete('/tools/' + tool.id);
+      overlay.classList.remove('open');
+      await loadTools();
+      setStatus(`Tool ${tool.name} deleted.`);
+    } catch (err) {
+      errorText.textContent = err.message;
+    }
+  });
+}
+
+function openToolFormModal(tool) {
+  editingToolId = tool ? tool.id : null;
+  toolPhotoChange = undefined;
+  document.getElementById('toolForm').reset();
+  document.getElementById('toolFormError').textContent = '';
+  document.getElementById('toolFormTitle').textContent = tool ? '✏️ EDIT TOOL' : '➕ ADD TOOL';
+  document.getElementById('toolName').value = tool ? tool.name : '';
+  document.getElementById('toolQuantity').value = tool ? tool.quantity : 1;
+  showToolPhoto(tool ? tool.image_path : null);
+  document.getElementById('toolDeleteBtn').style.display = tool && isAdminUser() ? '' : 'none';
+  document.getElementById('toolFormModal').classList.add('open');
+  if (!tool) document.getElementById('toolName').focus();
+}
+
 // ================= SIM STOCK MODAL =================
-// Everyone can see, add and edit SIMs; only Admin gets Delete
-// (requireAdmin on DELETE /api/sim-stock/:id).
+// Everyone can see and edit SIMs. Admin adds and deletes directly; anyone
+// else's add or delete is sent to Admin as a request, and the SIM shows a
+// small "requested" tag until Admin approves or rejects it. Every delete
+// needs a one-line reason (e.g. customer name).
 
 let allSims = [];
-let simFilter = '';      // '' | 'New' | 'Activated'
+let simFilter = '';      // '' | 'New' | 'Activated' | 'Requested'
 let editingSimId = null; // null = adding
+
+function isAdminUser() {
+  return ((currentUser && currentUser.role) || '').trim().toLowerCase() === 'admin';
+}
+
+function simRequestLabel(sim) {
+  if (sim.pending_action === 'add') return '⏳ Add requested';
+  if (sim.pending_action === 'delete') return '⏳ Delete requested';
+  return '';
+}
 
 function initSimModal() {
   const overlay = document.getElementById('simModal');
@@ -1220,17 +1487,24 @@ function renderSimTable() {
   document.getElementById('simCountAll').textContent = allSims.length;
   document.getElementById('simCountNew').textContent = newCount;
   document.getElementById('simCountActivated').textContent = allSims.length - newCount;
+  document.getElementById('simCountRequested').textContent = allSims.filter((s) => s.pending_action).length;
 
   const rows = allSims.filter((s) =>
-    (!simFilter || s.status === simFilter) &&
+    (!simFilter || (simFilter === 'Requested' ? !!s.pending_action : s.status === simFilter)) &&
     (!keyword || [s.sim_code, s.number, s.comment].some((v) => (v || '').toLowerCase().includes(keyword)))
   );
 
   tbody.innerHTML = rows.map((s) => {
     const cls = s.status === 'Activated' ? 'sim-badge-activated' : 'sim-badge-new';
-    return `<tr data-id="${s.id}">
+    const reqTitle = s.pending_action
+      ? `Requested by ${s.requested_by || 'unknown'}${s.request_reason ? ' · Reason: ' + s.request_reason : ''}`
+      : '';
+    const reqTag = s.pending_action
+      ? ` <span class="sim-req-tag sim-req-${s.pending_action}" title="${escapeHtml(reqTitle)}">${simRequestLabel(s)}</span>`
+      : '';
+    return `<tr data-id="${s.id}"${s.pending_action ? ' class="sim-row-requested"' : ''}>
       <td class="sim-code" data-label="SIM Code">${escapeHtml(s.sim_code)}</td>
-      <td class="sim-status" data-label="Status"><span class="sim-badge ${cls}">${s.status === 'Activated' ? '✅' : '🆕'} ${escapeHtml(s.status)}</span></td>
+      <td class="sim-status" data-label="Status"><span class="sim-badge ${cls}">${s.status === 'Activated' ? '✅' : '🆕'} ${escapeHtml(s.status)}</span>${reqTag}</td>
       <td class="sim-number" data-label="Number">${escapeHtml(s.number || '—')}</td>
       <td class="sim-comment" data-label="Comment">${escapeHtml(s.comment || '—')}</td>
     </tr>`;
@@ -1275,31 +1549,89 @@ function initSimFormModal() {
       }
       overlay.classList.remove('open');
       await loadSims();
-      setStatus(editingSimId ? `SIM ${payload.sim_code} updated.` : `SIM ${payload.sim_code} added.`);
+      if (editingSimId) setStatus(`SIM ${payload.sim_code} updated.`);
+      else if (isAdminUser()) setStatus(`SIM ${payload.sim_code} added.`);
+      else setStatus(`SIM ${payload.sim_code} sent to Admin for approval.`);
     } catch (err) {
       errorText.textContent = err.message;
     }
   });
 
-  document.getElementById('simDeleteBtn').addEventListener('click', async () => {
+  // Delete takes two taps: the first shows the reason box, the second
+  // sends it (Admin: deletes now; others: sends a delete request).
+  const deleteBtn = document.getElementById('simDeleteBtn');
+  const reasonBox = document.getElementById('simDeleteReasonBox');
+  const reasonInput = document.getElementById('simDeleteReason');
+  const errorText = document.getElementById('simFormError');
+
+  deleteBtn.addEventListener('click', async () => {
     const sim = allSims.find((s) => s.id === editingSimId);
-    if (!sim || !confirm(`Delete SIM "${sim.sim_code}"? This cannot be undone.`)) return;
+    if (!sim) return;
+    errorText.textContent = '';
+
+    if (reasonBox.style.display === 'none') {
+      reasonBox.style.display = '';
+      deleteBtn.textContent = isAdminUser() ? '🗑 Confirm Delete' : '📨 Send Delete Request';
+      reasonInput.focus();
+      return;
+    }
+
+    const reason = reasonInput.value.replace(/\s+/g, ' ').trim();
+    if (!reason) {
+      errorText.textContent = 'Please enter a reason (one line, e.g. customer name).';
+      reasonInput.focus();
+      return;
+    }
+    if (isAdminUser() && !confirm(`Delete SIM "${sim.sim_code}"? This cannot be undone.`)) return;
+
     try {
-      await API.delete('/sim-stock/' + sim.id);
+      const result = await API.post(`/sim-stock/${sim.id}/delete`, { reason });
       overlay.classList.remove('open');
       await loadSims();
-      setStatus(`SIM ${sim.sim_code} deleted.`);
+      setStatus(result.deleted
+        ? `SIM ${sim.sim_code} deleted.`
+        : `Delete request for SIM ${sim.sim_code} sent to Admin.`);
     } catch (err) {
-      document.getElementById('simFormError').textContent = err.message;
+      errorText.textContent = err.message;
     }
   });
+
+  // Enter in the one-line reason box sends the delete, not the Save form.
+  reasonInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      deleteBtn.click();
+    }
+  });
+
+  // Admin: approve / reject a request from the SIM's edit window.
+  const decide = async (decision) => {
+    const sim = allSims.find((s) => s.id === editingSimId);
+    if (!sim || !sim.pending_action) return;
+    const action = sim.pending_action;
+    errorText.textContent = '';
+    if (decision === 'approve' && action === 'delete' &&
+        !confirm(`Approve deleting SIM "${sim.sim_code}"? This cannot be undone.`)) return;
+    try {
+      await API.post(`/sim-stock/${sim.id}/${decision}`, {});
+      overlay.classList.remove('open');
+      await loadSims();
+      const done = decision === 'approve' ? 'approved' : 'rejected';
+      setStatus(`${action === 'add' ? 'Add' : 'Delete'} request for SIM ${sim.sim_code} ${done}.`);
+    } catch (err) {
+      errorText.textContent = err.message;
+    }
+  };
+  document.getElementById('simApproveBtn').addEventListener('click', () => decide('approve'));
+  document.getElementById('simRejectBtn').addEventListener('click', () => decide('reject'));
 }
 
 function openSimFormModal(sim) {
+  const isAdmin = isAdminUser();
   editingSimId = sim ? sim.id : null;
   document.getElementById('simForm').reset();
   document.getElementById('simFormError').textContent = '';
-  document.getElementById('simFormTitle').textContent = sim ? '✏️ EDIT SIM' : '➕ ADD SIM';
+  document.getElementById('simFormTitle').textContent = sim ? '✏️ EDIT SIM' : (isAdmin ? '➕ ADD SIM' : '➕ REQUEST NEW SIM');
 
   document.getElementById('simCode').value = sim ? sim.sim_code : '';
   document.getElementById('simNumber').value = sim ? (sim.number || '') : '';
@@ -1307,8 +1639,34 @@ function openSimFormModal(sim) {
   const status = sim ? sim.status : 'New';
   document.querySelector(`#simForm input[name="simStatus"][value="${status}"]`).checked = true;
 
-  const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
-  document.getElementById('simDeleteBtn').style.display = sim && isAdmin ? '' : 'none';
+  // Non-admin adding: say it needs approval.
+  const note = document.getElementById('simFormNote');
+  note.textContent = 'This SIM will be added after Admin approves it.';
+  note.style.display = !sim && !isAdmin ? '' : 'none';
+  document.querySelector('#simForm button[type="submit"]').textContent =
+    !sim && !isAdmin ? '📨 Send Request' : '💾 Save';
+
+  // Open request on this SIM: show who asked and why; Admin can decide.
+  const requestBox = document.getElementById('simRequestBox');
+  if (sim && sim.pending_action) {
+    const what = sim.pending_action === 'add' ? 'Add requested' : 'Delete requested';
+    const reason = sim.request_reason ? ` · Reason: ${escapeHtml(sim.request_reason)}` : '';
+    document.getElementById('simRequestText').innerHTML =
+      `⏳ <b>${what}</b> by ${escapeHtml(sim.requested_by || 'unknown')}${reason}` +
+      (isAdmin ? '' : '<br><small>Waiting for Admin approval.</small>');
+    document.getElementById('simRequestActions').style.display = isAdmin ? '' : 'none';
+    requestBox.className = `sim-request-box sim-req-${sim.pending_action}`;
+    requestBox.style.display = '';
+  } else {
+    requestBox.style.display = 'none';
+  }
+
+  // Delete: Admin always; others only when no request is already open.
+  const deleteBtn = document.getElementById('simDeleteBtn');
+  deleteBtn.textContent = isAdmin ? '🗑 Delete' : '🗑 Request Delete';
+  deleteBtn.style.display = sim && (isAdmin || !sim.pending_action) ? '' : 'none';
+  document.getElementById('simDeleteReasonBox').style.display = 'none';
+  document.getElementById('simDeleteReason').value = '';
 
   document.getElementById('simFormModal').classList.add('open');
   if (!sim) document.getElementById('simCode').focus();

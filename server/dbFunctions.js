@@ -332,10 +332,32 @@ const DatabaseFunctions = {
               updated_by VARCHAR(100),
               created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
               updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              pending_action VARCHAR(10) NULL,
+              requested_by VARCHAR(100) NULL,
+              request_reason VARCHAR(200) NULL,
               UNIQUE KEY uq_sim_stock_code (sim_code)
           )
         `
         )
+        // Databases created before the approval feature lack the request
+        // columns: add whichever are missing.
+        .then(async () => {
+          const [cols] = await pool.query(
+            `SELECT column_name AS name FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'sim_stock'`
+          );
+          const have = new Set(cols.map((c) => String(c.name).toLowerCase()));
+          const wanted = {
+            pending_action: "VARCHAR(10) NULL",
+            requested_by: "VARCHAR(100) NULL",
+            request_reason: "VARCHAR(200) NULL",
+          };
+          for (const [name, type] of Object.entries(wanted)) {
+            if (!have.has(name)) {
+              await pool.query(`ALTER TABLE sim_stock ADD COLUMN ${name} ${type}`);
+            }
+          }
+        })
         .catch((err) => {
           this._simStockReady = null; // retry on the next request
           throw err;
@@ -349,7 +371,8 @@ const DatabaseFunctions = {
     await this.ensureSimStockTable();
     const [rows] = await pool.query(
       `
-      SELECT id, sim_code, status, number, comment, updated_by, updated_at
+      SELECT id, sim_code, status, number, comment, updated_by, updated_at,
+             pending_action, requested_by, request_reason
       FROM sim_stock
       ORDER BY status = 'Activated', sim_code
     `
@@ -360,19 +383,46 @@ const DatabaseFunctions = {
   async getSim(id) {
     await this.ensureSimStockTable();
     const [rows] = await pool.query(
-      `SELECT id, sim_code, status, number, comment FROM sim_stock WHERE id = ?`,
+      `SELECT id, sim_code, status, number, comment, pending_action, requested_by, request_reason
+       FROM sim_stock WHERE id = ?`,
       [id]
     );
     return rows[0] || null;
   },
 
-  async addSim({ sim_code, status, number, comment, username }) {
+  // pendingAction: null (Admin adds go straight in) or 'add' (staff adds
+  // wait for Admin approval).
+  async addSim({ sim_code, status, number, comment, username, pendingAction = null }) {
     await this.ensureSimStockTable();
     const [result] = await pool.query(
-      `INSERT INTO sim_stock (sim_code, status, number, comment, updated_by) VALUES (?, ?, ?, ?, ?)`,
-      [sim_code, status, number, comment, username]
+      `INSERT INTO sim_stock (sim_code, status, number, comment, updated_by, pending_action, requested_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [sim_code, status, number, comment, username, pendingAction, pendingAction ? username : null]
     );
     return result.insertId;
+  },
+
+  // Marks a SIM as waiting for Admin to approve its deletion. Only applies
+  // when no other request is already open on it.
+  async requestSimDelete(id, { username, reason }) {
+    await this.ensureSimStockTable();
+    const [result] = await pool.query(
+      `UPDATE sim_stock SET pending_action = 'delete', requested_by = ?, request_reason = ?
+       WHERE id = ? AND pending_action IS NULL`,
+      [username, reason, id]
+    );
+    return result.affectedRows;
+  },
+
+  // Closes an open request without deleting the SIM (approved add or
+  // rejected delete).
+  async clearSimRequest(id) {
+    await this.ensureSimStockTable();
+    const [result] = await pool.query(
+      `UPDATE sim_stock SET pending_action = NULL, requested_by = NULL, request_reason = NULL WHERE id = ?`,
+      [id]
+    );
+    return result.affectedRows;
   },
 
   async updateSim(id, { sim_code, status, number, comment, username }) {
@@ -387,6 +437,93 @@ const DatabaseFunctions = {
   async deleteSim(id) {
     await this.ensureSimStockTable();
     const [result] = await pool.query(`DELETE FROM sim_stock WHERE id = ?`, [id]);
+    return result.affectedRows;
+  },
+
+  // ==========================
+  // TOOLS
+  // ==========================
+
+  // Workshop tools: name, how many we have, and a photo. The photo file
+  // is saved to public/images in the GitHub repo (via /api/images/upload,
+  // like product photos); only its path (images/tool-....jpg) is kept here.
+  // Created on first use, like sim_stock.
+  ensureToolsTable() {
+    if (!this._toolsReady) {
+      this._toolsReady = pool
+        .query(
+          `
+          CREATE TABLE IF NOT EXISTS tools (
+              id INT AUTO_INCREMENT PRIMARY KEY,
+              name VARCHAR(100) NOT NULL,
+              quantity INT NOT NULL DEFAULT 0,
+              image_path VARCHAR(255) NULL,
+              updated_by VARCHAR(100),
+              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              UNIQUE KEY uq_tools_name (name)
+          )
+        `
+        )
+        .catch((err) => {
+          this._toolsReady = null; // retry on the next request
+          throw err;
+        });
+    }
+    return this._toolsReady;
+  },
+
+  async listTools() {
+    await this.ensureToolsTable();
+    const [rows] = await pool.query(
+      `SELECT id, name, quantity, image_path, updated_by, updated_at FROM tools ORDER BY name`
+    );
+    return rows;
+  },
+
+  async getTool(id) {
+    await this.ensureToolsTable();
+    const [rows] = await pool.query(
+      `SELECT id, name, quantity, image_path, updated_by, updated_at FROM tools WHERE id = ?`,
+      [id]
+    );
+    return rows[0] || null;
+  },
+
+  async addTool({ name, quantity, image_path, username }) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `INSERT INTO tools (name, quantity, image_path, updated_by) VALUES (?, ?, ?, ?)`,
+      [name, quantity, image_path, username]
+    );
+    return result.insertId;
+  },
+
+  // image_path: a new path to replace it, null to remove it, undefined to keep it.
+  async updateTool(id, { name, quantity, image_path, username }) {
+    await this.ensureToolsTable();
+    const keepPhoto = image_path === undefined;
+    const [result] = await pool.query(
+      `UPDATE tools SET name = ?, quantity = ?, ${keepPhoto ? "" : "image_path = ?, "}updated_by = ? WHERE id = ?`,
+      keepPhoto ? [name, quantity, username, id] : [name, quantity, image_path, username, id]
+    );
+    return result.affectedRows;
+  },
+
+  // +/- buttons: changes the count in one statement (never below 0), so
+  // two people tapping at once can't overwrite each other.
+  async changeToolQuantity(id, change, username) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `UPDATE tools SET quantity = GREATEST(quantity + ?, 0), updated_by = ? WHERE id = ?`,
+      [change, username, id]
+    );
+    return result.affectedRows;
+  },
+
+  async deleteTool(id) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(`DELETE FROM tools WHERE id = ?`, [id]);
     return result.affectedRows;
   },
 

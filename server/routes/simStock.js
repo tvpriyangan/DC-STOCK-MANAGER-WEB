@@ -4,8 +4,12 @@ const db = require("../dbFunctions");
 const requireAuth = require("../middleware/requireAuth");
 const requireAdmin = require("../middleware/requireAdmin");
 
-// SIM Stock: every logged-in user can see, add and edit SIMs (e.g. mark one
-// Activated and note its number). Only Admin can delete a SIM.
+// SIM Stock: every logged-in user can see and edit SIMs (e.g. mark one
+// Activated and note its number).
+// Adding and deleting: Admin does it directly. Anyone else's add or delete
+// becomes a request (the SIM shows a "requested" tag) until an Admin
+// approves or rejects it. Every delete needs a one-line reason, such as
+// the customer's name.
 
 const STATUSES = ["New", "Activated"];
 
@@ -25,8 +29,17 @@ function readSim(body) {
   return { sim: { sim_code, status, number: number || null, comment: comment || null } };
 }
 
+function isAdmin(user) {
+  return (user.role || "").trim().toLowerCase() === "admin";
+}
+
 function duplicateError(res, sim_code) {
   return res.status(409).json({ error: `SIM Code "${sim_code}" is already in the list.` });
+}
+
+function serverError(res, err) {
+  console.error(err);
+  res.status(500).json({ error: "Something went wrong. Please try again." });
 }
 
 // GET /api/sim-stock - the full list (filtered/searched on the page).
@@ -34,27 +47,26 @@ router.get("/", requireAuth, async (req, res) => {
   try {
     res.json(await db.listSimStock());
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    serverError(res, err);
   }
 });
 
-// POST /api/sim-stock - add a SIM.
+// POST /api/sim-stock - add a SIM. From a non-Admin it goes in as an
+// "add requested" SIM that waits for Admin approval.
 router.post("/", requireAuth, async (req, res) => {
   const { error, sim } = readSim(req.body);
   if (error) return res.status(400).json({ error });
 
+  const admin = isAdmin(req.user);
   try {
-    const id = await db.addSim({ ...sim, username: req.user.username });
-    await db.logActivity(
-      req.user.username,
-      `Added SIM : ${sim.sim_code} (${sim.status}${sim.number ? ", " + sim.number : ""})`
-    );
-    res.status(201).json({ id, ...sim });
+    const pendingAction = admin ? null : "add";
+    const id = await db.addSim({ ...sim, username: req.user.username, pendingAction });
+    const details = `${sim.sim_code} (${sim.status}${sim.number ? ", " + sim.number : ""})`;
+    await db.logActivity(req.user.username, admin ? `Added SIM : ${details}` : `Requested SIM add : ${details}`);
+    res.status(201).json({ id, ...sim, pending_action: pendingAction });
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") return duplicateError(res, sim.sim_code);
-    console.error(err);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    serverError(res, err);
   }
 });
 
@@ -81,23 +93,85 @@ router.put("/:id", requireAuth, async (req, res) => {
     res.json({ id: Number(req.params.id), ...sim });
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") return duplicateError(res, sim.sim_code);
-    console.error(err);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    serverError(res, err);
   }
 });
 
-// DELETE /api/sim-stock/:id - Admin only.
-router.delete("/:id", requireAdmin, async (req, res) => {
+// POST /api/sim-stock/:id/delete { reason } - Admin deletes straight away;
+// anyone else's delete becomes a "delete requested" SIM for Admin to approve.
+router.post("/:id/delete", requireAuth, async (req, res) => {
+  const reason = String(req.body.reason || "").replace(/\s+/g, " ").trim();
+  if (!reason) return res.status(400).json({ error: "Please enter a reason (one line, e.g. customer name)." });
+  if (reason.length > 200) return res.status(400).json({ error: "Reason is too long (max 200 characters)." });
+
   try {
     const before = await db.getSim(req.params.id);
     if (!before) return res.status(404).json({ error: "That SIM no longer exists." });
 
-    await db.deleteSim(req.params.id);
-    await db.logActivity(req.user.username, `Deleted SIM : ${before.sim_code}`);
-    res.json({ success: true });
+    if (isAdmin(req.user)) {
+      await db.deleteSim(before.id);
+      await db.logActivity(req.user.username, `Deleted SIM : ${before.sim_code} (Reason: ${reason})`);
+      return res.json({ success: true, deleted: true });
+    }
+
+    const changed = before.pending_action
+      ? 0
+      : await db.requestSimDelete(before.id, { username: req.user.username, reason });
+    if (!changed) return res.status(409).json({ error: "This SIM already has a request waiting for Admin." });
+
+    await db.logActivity(req.user.username, `Requested SIM delete : ${before.sim_code} (Reason: ${reason})`);
+    res.json({ success: true, requested: true });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    serverError(res, err);
+  }
+});
+
+// POST /api/sim-stock/:id/approve - Admin only. Approving an add keeps the
+// SIM; approving a delete removes it.
+router.post("/:id/approve", requireAdmin, async (req, res) => {
+  try {
+    const sim = await db.getSim(req.params.id);
+    if (!sim) return res.status(404).json({ error: "That SIM no longer exists." });
+    if (!sim.pending_action) return res.status(409).json({ error: "This SIM has no request waiting." });
+
+    const action = sim.pending_action;
+    const by = sim.requested_by || "unknown";
+    if (action === "delete") {
+      await db.deleteSim(sim.id);
+      await db.logActivity(
+        req.user.username,
+        `Approved SIM delete : ${sim.sim_code} (requested by ${by}, Reason: ${sim.request_reason || "-"})`
+      );
+    } else {
+      await db.clearSimRequest(sim.id);
+      await db.logActivity(req.user.username, `Approved SIM add : ${sim.sim_code} (requested by ${by})`);
+    }
+    res.json({ success: true, action });
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// POST /api/sim-stock/:id/reject - Admin only. Rejecting an add removes the
+// requested SIM; rejecting a delete keeps the SIM as it was.
+router.post("/:id/reject", requireAdmin, async (req, res) => {
+  try {
+    const sim = await db.getSim(req.params.id);
+    if (!sim) return res.status(404).json({ error: "That SIM no longer exists." });
+    if (!sim.pending_action) return res.status(409).json({ error: "This SIM has no request waiting." });
+
+    const action = sim.pending_action;
+    const by = sim.requested_by || "unknown";
+    if (action === "add") {
+      await db.deleteSim(sim.id);
+      await db.logActivity(req.user.username, `Rejected SIM add : ${sim.sim_code} (requested by ${by})`);
+    } else {
+      await db.clearSimRequest(sim.id);
+      await db.logActivity(req.user.username, `Rejected SIM delete : ${sim.sim_code} (requested by ${by})`);
+    }
+    res.json({ success: true, action });
+  } catch (err) {
+    serverError(res, err);
   }
 });
 

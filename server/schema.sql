@@ -126,9 +126,12 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 -- ---------------- sim_stock ----------------
--- Powers the "SIM Stock" button: every logged-in user can view, add and
--- edit SIMs; only Admin can delete. (The server also creates this table
--- on first use, so running this part by hand is optional.)
+-- Powers the "SIM Stock" button: every logged-in user can view and edit
+-- SIMs. Admin adds/deletes directly; other users' adds/deletes wait for
+-- Admin approval (pending_action = 'add' | 'delete'). Deletes need a
+-- one-line reason (request_reason). The server also creates this table,
+-- and adds any missing request columns, on first use, so running this
+-- part by hand is optional.
 CREATE TABLE IF NOT EXISTS sim_stock (
     id INT AUTO_INCREMENT PRIMARY KEY,
     sim_code VARCHAR(50) NOT NULL,
@@ -138,6 +141,9 @@ CREATE TABLE IF NOT EXISTS sim_stock (
     updated_by VARCHAR(100),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    pending_action VARCHAR(10) NULL,
+    requested_by VARCHAR(100) NULL,
+    request_reason VARCHAR(200) NULL,
     UNIQUE KEY uq_sim_stock_code (sim_code)
 );
 
@@ -170,4 +176,21 @@ CREATE TABLE IF NOT EXISTS invoice_items (
     unit_price DECIMAL(10,2) NOT NULL,
     line_total DECIMAL(10,2) NOT NULL,
     FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
+);
+
+-- ---------------- tools ----------------
+-- Powers the "🛠️ Tools" header button: every logged-in user can add a
+-- tool (name, count, photo), edit it and change its count; only Admin
+-- can delete. Photos are saved to public/images in the GitHub repo
+-- (named tool-<name>-<id>.jpg); image_path holds that path. The server
+-- also creates this table on first use.
+CREATE TABLE IF NOT EXISTS tools (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    quantity INT NOT NULL DEFAULT 0,
+    image_path VARCHAR(255) NULL,
+    updated_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_tools_name (name)
 );

@@ -35,12 +35,13 @@ function headers(extra = {}) {
 
 // Creates public/images/<filename> in the repo. Filenames are always new
 // (they carry a timestamp), so no existing file is ever overwritten.
-async function commitImage(filename, buffer, username) {
+// kind: 'product' or 'tool', for the commit message.
+async function commitImage(filename, buffer, username, kind = 'product') {
   const res = await fetch(apiUrl(filename), {
     method: 'PUT',
     headers: headers({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
-      message: `Add product image ${filename} (uploaded by ${username}) ${SKIP_DEPLOY_TAG}`,
+      message: `Add ${kind} image ${filename} (uploaded by ${username}) ${SKIP_DEPLOY_TAG}`,
       content: buffer.toString('base64'),
       branch: BRANCH,
     }),

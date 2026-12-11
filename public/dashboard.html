@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=25">
+<link rel="stylesheet" href="css/style.css?v=26">
 </head>
 <body class="app-body">
 
@@ -15,6 +15,8 @@
     <img src="images/logo_v2.jpeg" alt="" class="header-logo" onerror="this.style.display='none'">
     <h1 class="header-title">DC STOCK MANAGER</h1>
     <div class="header-actions">
+      <button id="toolsBtn" class="tools-glass-btn" title="Tools"><span class="tools-glass-icon" aria-hidden="true">🛠️</span><span class="tools-glass-label">Tools</span></button>
+      <span class="header-break" aria-hidden="true"></span>
       <button id="invoiceBtn" class="btn btn-cyan btn-sm new-bill-btn" title="New Bill"><span class="btn-icon">🧾</span><span class="btn-label"> New Bill</span></button>
       <button id="invoiceHistoryBtn" class="btn btn-orange btn-sm" title="Invoice History"><span class="btn-icon">📜</span><span class="btn-label"> Invoice History</span></button>
       <button id="customerBillBtn" class="btn btn-purple btn-sm" title="Customer Bill"><span class="btn-icon">🧾</span><span class="btn-label"> Customer Bill</span></button>
@@ -501,6 +503,62 @@
     </div>
   </div>
 
+  <!-- ===================== TOOLS MODAL ===================== -->
+  <div id="toolsModal" class="modal-overlay">
+    <div class="modal modal-wide tools-modal">
+      <div class="modal-header-row">
+        <h3>🛠️ TOOLS</h3>
+        <button class="btn btn-red btn-sm" id="toolsCloseBtn">❌ Close</button>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-green btn-sm" id="toolsAddBtn">➕ Add Tool</button>
+        <input type="search" id="toolsSearch" class="search-input" placeholder="🔍 Search tool name...">
+      </div>
+      <div id="toolsGrid" class="tools-grid"></div>
+      <p id="toolsEmptyState" class="empty-state" style="display:none;"></p>
+      <p id="toolsTotal" class="status-bar"></p>
+    </div>
+  </div>
+
+  <!-- ===================== ADD / EDIT TOOL MODAL ===================== -->
+  <div id="toolFormModal" class="modal-overlay">
+    <div class="modal modal-narrow">
+      <h3 id="toolFormTitle">➕ ADD TOOL</h3>
+      <form id="toolForm">
+        <label for="toolName">Tool Name <span class="required-mark">*</span></label>
+        <input type="text" id="toolName" maxlength="100" required autocomplete="off" placeholder="e.g. Drill Machine">
+
+        <label for="toolQuantity">Count <span class="required-mark">*</span></label>
+        <div class="tool-qty-input">
+          <button type="button" class="tool-qty-btn" id="toolQtyMinus" aria-label="Less">−</button>
+          <input type="number" id="toolQuantity" min="0" step="1" inputmode="numeric" required value="1">
+          <button type="button" class="tool-qty-btn" id="toolQtyPlus" aria-label="More">+</button>
+        </div>
+
+        <label>Photo</label>
+        <div class="tool-photo-box" id="toolPhotoBox">
+          <img id="toolPhotoPreview" alt="" style="display:none;">
+          <span id="toolPhotoEmpty">🛠️<br><small>No photo</small></span>
+        </div>
+        <div class="image-upload-actions">
+          <button type="button" class="btn btn-blue" id="toolTakePhotoBtn">📷 Take Photo</button>
+          <button type="button" class="btn btn-blue" id="toolChoosePhotoBtn">🖼️ Choose</button>
+          <button type="button" class="btn btn-gray" id="toolRemovePhotoBtn">✖ Remove</button>
+          <input type="file" id="toolTakePhotoInput" accept="image/*" capture="environment" hidden>
+          <input type="file" id="toolChoosePhotoInput" accept="image/*" hidden>
+        </div>
+
+        <p id="toolFormError" class="error-text"></p>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-green" id="toolSaveBtn">💾 Save</button>
+          <button type="button" class="btn btn-red" id="toolDeleteBtn">🗑 Delete</button>
+          <button type="button" class="btn btn-gray" id="toolFormCancelBtn">❌ Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ===================== SIM STOCK MODAL ===================== -->
   <div id="simModal" class="modal-overlay">
     <div class="modal modal-wide sim-modal">
@@ -512,6 +570,7 @@
         <button type="button" class="sim-chip active" data-sim-filter="">All <b id="simCountAll">0</b></button>
         <button type="button" class="sim-chip sim-chip-new" data-sim-filter="New">🆕 New <b id="simCountNew">0</b></button>
         <button type="button" class="sim-chip sim-chip-activated" data-sim-filter="Activated">✅ Activated <b id="simCountActivated">0</b></button>
+        <button type="button" class="sim-chip sim-chip-requested" data-sim-filter="Requested">⏳ Requests <b id="simCountRequested">0</b></button>
       </div>
       <div class="toolbar">
         <button class="btn btn-green btn-sm" id="simAddBtn">➕ Add SIM</button>
@@ -534,6 +593,14 @@
   <div id="simFormModal" class="modal-overlay">
     <div class="modal modal-narrow">
       <h3 id="simFormTitle">➕ ADD SIM</h3>
+      <p id="simFormNote" class="sim-form-note" style="display:none;"></p>
+      <div id="simRequestBox" class="sim-request-box" style="display:none;">
+        <div id="simRequestText"></div>
+        <div id="simRequestActions" class="sim-request-actions">
+          <button type="button" class="btn btn-green btn-sm" id="simApproveBtn">✅ Approve</button>
+          <button type="button" class="btn btn-red btn-sm" id="simRejectBtn">✖ Reject</button>
+        </div>
+      </div>
       <form id="simForm">
         <label>SIM Code <span class="required-mark">*</span></label>
         <input type="text" id="simCode" maxlength="50" required autocomplete="off">
@@ -549,6 +616,11 @@
 
         <label>Comment</label>
         <textarea id="simComment" rows="3" maxlength="500"></textarea>
+
+        <div id="simDeleteReasonBox" class="sim-delete-reason" style="display:none;">
+          <label for="simDeleteReason">Reason for delete <span class="required-mark">*</span></label>
+          <input type="text" id="simDeleteReason" maxlength="200" autocomplete="off" placeholder="One line, e.g. customer name">
+        </div>
 
         <p id="simFormError" class="error-text"></p>
 
@@ -771,6 +843,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=24"></script>
+  <script src="js/dashboard.js?v=25"></script>
 </body>
 </html>
