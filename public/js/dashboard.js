@@ -27,6 +27,7 @@ let selectedUserId = null;
 function applyRolePermissions() {
   const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
   // Invoice History is shown to everyone; staff just don't get Admin-made invoices.
+  // SIM Stock is fully usable by everyone (only Delete is Admin only).
   // Customer Bill and Wifi Numbers are shown to everyone too, but only Admin
   // gets their "Add" buttons (see openCustomerBillModal / openWifiModal).
   ['addBtn', 'updateBtn', 'deleteBtn', 'usersBtn', 'valuationBtn'].forEach((id) => {
@@ -50,6 +51,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initCustomerBillFormModal();
   initWifiModal();
   initWifiFormModal();
+  initSimModal();
+  initSimFormModal();
   initInvoiceModal();
   initInvoiceHistoryModal();
   initValuationModal();
@@ -1157,6 +1160,158 @@ function openWifiFormModal() {
   document.getElementById('wifiForm').reset();
   document.getElementById('wifiFormError').textContent = '';
   document.getElementById('wifiFormModal').classList.add('open');
+}
+
+// ================= SIM STOCK MODAL =================
+// Everyone can see, add and edit SIMs; only Admin gets Delete
+// (requireAdmin on DELETE /api/sim-stock/:id).
+
+let allSims = [];
+let simFilter = '';      // '' | 'New' | 'Activated'
+let editingSimId = null; // null = adding
+
+function initSimModal() {
+  const overlay = document.getElementById('simModal');
+  document.getElementById('simCloseBtn').addEventListener('click', () => overlay.classList.remove('open'));
+  document.getElementById('simStockBtn').addEventListener('click', openSimModal);
+  document.getElementById('simSearch').addEventListener('input', renderSimTable);
+
+  document.querySelectorAll('[data-sim-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      simFilter = chip.dataset.simFilter;
+      document.querySelectorAll('[data-sim-filter]').forEach((c) => c.classList.toggle('active', c === chip));
+      renderSimTable();
+    });
+  });
+
+  // Tap a row (or card on mobile) to edit that SIM.
+  document.getElementById('simTableBody').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    const sim = allSims.find((s) => s.id === Number(tr.dataset.id));
+    if (sim) openSimFormModal(sim);
+  });
+}
+
+function openSimModal() {
+  document.getElementById('simSearch').value = '';
+  document.getElementById('simModal').classList.add('open');
+  loadSims();
+}
+
+async function loadSims() {
+  const total = document.getElementById('simTotal');
+  total.textContent = 'Loading...';
+  try {
+    allSims = await API.get('/sim-stock');
+    renderSimTable();
+  } catch (err) {
+    total.textContent = 'Error loading SIM stock: ' + err.message;
+  }
+}
+
+function renderSimTable() {
+  const tbody = document.getElementById('simTableBody');
+  const empty = document.getElementById('simEmptyState');
+  const total = document.getElementById('simTotal');
+  const keyword = document.getElementById('simSearch').value.trim().toLowerCase();
+
+  const newCount = allSims.filter((s) => s.status === 'New').length;
+  document.getElementById('simCountAll').textContent = allSims.length;
+  document.getElementById('simCountNew').textContent = newCount;
+  document.getElementById('simCountActivated').textContent = allSims.length - newCount;
+
+  const rows = allSims.filter((s) =>
+    (!simFilter || s.status === simFilter) &&
+    (!keyword || [s.sim_code, s.number, s.comment].some((v) => (v || '').toLowerCase().includes(keyword)))
+  );
+
+  tbody.innerHTML = rows.map((s) => {
+    const cls = s.status === 'Activated' ? 'sim-badge-activated' : 'sim-badge-new';
+    return `<tr data-id="${s.id}">
+      <td class="sim-code" data-label="SIM Code">${escapeHtml(s.sim_code)}</td>
+      <td class="sim-status" data-label="Status"><span class="sim-badge ${cls}">${s.status === 'Activated' ? '✅' : '🆕'} ${escapeHtml(s.status)}</span></td>
+      <td class="sim-number" data-label="Number">${escapeHtml(s.number || '—')}</td>
+      <td class="sim-comment" data-label="Comment">${escapeHtml(s.comment || '—')}</td>
+    </tr>`;
+  }).join('');
+
+  if (rows.length === 0) {
+    empty.textContent = allSims.length === 0
+      ? 'No SIMs yet. Tap "➕ Add SIM" to add one.'
+      : 'No matching SIMs found.';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+  }
+  total.textContent = `Showing ${rows.length} of ${allSims.length} SIM(s) · Tap a row to edit`;
+}
+
+// ================= ADD / EDIT SIM MODAL =================
+
+function initSimFormModal() {
+  const overlay = document.getElementById('simFormModal');
+  const form = document.getElementById('simForm');
+  document.getElementById('simFormCancelBtn').addEventListener('click', () => overlay.classList.remove('open'));
+  document.getElementById('simAddBtn').addEventListener('click', () => openSimFormModal(null));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errorText = document.getElementById('simFormError');
+    errorText.textContent = '';
+
+    const payload = {
+      sim_code: document.getElementById('simCode').value.trim(),
+      status: form.querySelector('input[name="simStatus"]:checked').value,
+      number: document.getElementById('simNumber').value.trim(),
+      comment: document.getElementById('simComment').value.trim()
+    };
+
+    try {
+      if (editingSimId) {
+        await API.put('/sim-stock/' + editingSimId, payload);
+      } else {
+        await API.post('/sim-stock', payload);
+      }
+      overlay.classList.remove('open');
+      await loadSims();
+      setStatus(editingSimId ? `SIM ${payload.sim_code} updated.` : `SIM ${payload.sim_code} added.`);
+    } catch (err) {
+      errorText.textContent = err.message;
+    }
+  });
+
+  document.getElementById('simDeleteBtn').addEventListener('click', async () => {
+    const sim = allSims.find((s) => s.id === editingSimId);
+    if (!sim || !confirm(`Delete SIM "${sim.sim_code}"? This cannot be undone.`)) return;
+    try {
+      await API.delete('/sim-stock/' + sim.id);
+      overlay.classList.remove('open');
+      await loadSims();
+      setStatus(`SIM ${sim.sim_code} deleted.`);
+    } catch (err) {
+      document.getElementById('simFormError').textContent = err.message;
+    }
+  });
+}
+
+function openSimFormModal(sim) {
+  editingSimId = sim ? sim.id : null;
+  document.getElementById('simForm').reset();
+  document.getElementById('simFormError').textContent = '';
+  document.getElementById('simFormTitle').textContent = sim ? '✏️ EDIT SIM' : '➕ ADD SIM';
+
+  document.getElementById('simCode').value = sim ? sim.sim_code : '';
+  document.getElementById('simNumber').value = sim ? (sim.number || '') : '';
+  document.getElementById('simComment').value = sim ? (sim.comment || '') : '';
+  const status = sim ? sim.status : 'New';
+  document.querySelector(`#simForm input[name="simStatus"][value="${status}"]`).checked = true;
+
+  const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
+  document.getElementById('simDeleteBtn').style.display = sim && isAdmin ? '' : 'none';
+
+  document.getElementById('simFormModal').classList.add('open');
+  if (!sim) document.getElementById('simCode').focus();
 }
 
 // ================= INVOICE MODAL =================

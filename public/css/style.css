@@ -199,6 +199,9 @@ button {
 .btn-teal {
   background: #009688;
 }
+.btn-indigo {
+  background: #3f51b5;
+}
 .btn-gray {
   background: #555;
 }
@@ -1821,4 +1824,180 @@ button {
   flex: 1 0 70px;
   overflow: hidden;
   background: linear-gradient(112deg, #081a3c 0%, #0c2352 52%, #081a3c 100%);
+}
+
+/* ---------------- SIM STOCK ---------------- */
+
+.sim-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.sim-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: #1e1e1e;
+  color: #ddd;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sim-chip b {
+  font-size: 15px;
+  color: #fff;
+}
+.sim-chip.active {
+  background: #3f51b5;
+  border-color: #3f51b5;
+  color: #fff;
+}
+.sim-chip-new.active {
+  background: #1565c0;
+  border-color: #1565c0;
+}
+.sim-chip-activated.active {
+  background: #00875a;
+  border-color: #00875a;
+}
+
+.sim-table {
+  min-width: 0;
+}
+.sim-table .sim-code {
+  font-weight: bold;
+  white-space: nowrap;
+}
+.sim-table .sim-number {
+  white-space: nowrap;
+}
+.sim-table .sim-comment {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #ccc;
+}
+
+.sim-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sim-badge-new {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.sim-badge-activated {
+  background: #dcfce7;
+  color: #166534;
+}
+
+/* New / Activated choice in the Add/Edit form: two big tap targets. */
+.sim-status-toggle {
+  display: flex;
+  gap: 8px;
+}
+.modal label.sim-status-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  background: #1e1e1e;
+  color: #ddd;
+  font-size: 14px;
+  cursor: pointer;
+}
+.sim-status-option input {
+  margin: 0;
+}
+.sim-status-option.sim-chip-new:has(input:checked) {
+  border-color: #2196f3;
+  background: #12304f;
+  color: #fff;
+}
+.sim-status-option.sim-chip-activated:has(input:checked) {
+  border-color: #00e676;
+  background: #0f3b27;
+  color: #fff;
+}
+
+/* Phones: each SIM becomes a card so all four columns stay readable
+   with no sideways scrolling. Code + status on top, then number, then
+   the full comment. */
+@media (max-width: 600px) {
+  .sim-modal {
+    padding: 16px 12px;
+  }
+  .sim-chip {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    justify-content: center;
+    padding: 8px 8px;
+    font-size: 12px;
+  }
+  .sim-modal .toolbar .btn {
+    flex: 1 1 100%;
+  }
+  .sim-modal .table-wrap {
+    background: transparent;
+    border: none;
+  }
+  .sim-table thead {
+    display: none;
+  }
+  .sim-table,
+  .sim-table tbody {
+    display: block;
+  }
+  .sim-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+    margin-bottom: 10px;
+    padding: 12px;
+    background: #14181c;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .sim-table td {
+    display: block;
+    padding: 0;
+    border: none;
+  }
+  .sim-table .sim-code {
+    font-size: 16px;
+    white-space: normal;
+    word-break: break-word;
+    align-self: center;
+  }
+  .sim-table .sim-status {
+    text-align: right;
+    align-self: center;
+  }
+  .sim-table .sim-number,
+  .sim-table .sim-comment {
+    grid-column: 1 / -1;
+    font-size: 14px;
+  }
+  .sim-table .sim-number::before,
+  .sim-table .sim-comment::before {
+    content: attr(data-label) ": ";
+    color: var(--gray);
+    font-size: 12px;
+    font-weight: normal;
+  }
+  .sim-table .sim-number {
+    font-size: 15px;
+    letter-spacing: 0.3px;
+  }
 }

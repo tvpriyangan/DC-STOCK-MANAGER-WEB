@@ -120,6 +120,11 @@ step — happy to help set that up when you're ready.
   opens a dialog where you can search by customer name or bill date
   (e.g. `Rajah` or `6/21/2023`) to look up historical bills imported from
   `customer_bills.csv`.
+- **New: SIM Stock (everyone).** The 📱 **SIM Stock** header button opens
+  the SIM list (SIM Code, New / Activated, Number, Comment) with search, a
+  New / Activated filter and counts. Any user can add a SIM or tap one to
+  edit it; only Admin can delete. On phones each SIM shows as a card. The
+  `sim_stock` table is created automatically the first time it is opened.
 
 ## 5. Known gaps / things worth improving next
 

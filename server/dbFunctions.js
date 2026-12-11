@@ -312,6 +312,85 @@ const DatabaseFunctions = {
   },
 
   // ==========================
+  // SIM STOCK
+  // ==========================
+
+  // The table is also in schema.sql, but it's created here on first use
+  // too, so the SIM Stock button works on an existing database without a
+  // manual SQL step. Runs once per server start.
+  ensureSimStockTable() {
+    if (!this._simStockReady) {
+      this._simStockReady = pool
+        .query(
+          `
+          CREATE TABLE IF NOT EXISTS sim_stock (
+              id INT AUTO_INCREMENT PRIMARY KEY,
+              sim_code VARCHAR(50) NOT NULL,
+              status VARCHAR(20) NOT NULL DEFAULT 'New',
+              number VARCHAR(30),
+              comment VARCHAR(500),
+              updated_by VARCHAR(100),
+              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              UNIQUE KEY uq_sim_stock_code (sim_code)
+          )
+        `
+        )
+        .catch((err) => {
+          this._simStockReady = null; // retry on the next request
+          throw err;
+        });
+    }
+    return this._simStockReady;
+  },
+
+  // New SIMs first (they're the ones still in stock), then by code.
+  async listSimStock() {
+    await this.ensureSimStockTable();
+    const [rows] = await pool.query(
+      `
+      SELECT id, sim_code, status, number, comment, updated_by, updated_at
+      FROM sim_stock
+      ORDER BY status = 'Activated', sim_code
+    `
+    );
+    return rows;
+  },
+
+  async getSim(id) {
+    await this.ensureSimStockTable();
+    const [rows] = await pool.query(
+      `SELECT id, sim_code, status, number, comment FROM sim_stock WHERE id = ?`,
+      [id]
+    );
+    return rows[0] || null;
+  },
+
+  async addSim({ sim_code, status, number, comment, username }) {
+    await this.ensureSimStockTable();
+    const [result] = await pool.query(
+      `INSERT INTO sim_stock (sim_code, status, number, comment, updated_by) VALUES (?, ?, ?, ?, ?)`,
+      [sim_code, status, number, comment, username]
+    );
+    return result.insertId;
+  },
+
+  async updateSim(id, { sim_code, status, number, comment, username }) {
+    await this.ensureSimStockTable();
+    const [result] = await pool.query(
+      `UPDATE sim_stock SET sim_code = ?, status = ?, number = ?, comment = ?, updated_by = ? WHERE id = ?`,
+      [sim_code, status, number, comment, username, id]
+    );
+    return result.affectedRows;
+  },
+
+  async deleteSim(id) {
+    await this.ensureSimStockTable();
+    const [result] = await pool.query(`DELETE FROM sim_stock WHERE id = ?`, [id]);
+    return result.affectedRows;
+  },
+
+  // ==========================
   // INVOICES
   // ==========================
 

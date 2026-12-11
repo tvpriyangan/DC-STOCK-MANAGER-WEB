@@ -125,6 +125,22 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+-- ---------------- sim_stock ----------------
+-- Powers the "SIM Stock" button: every logged-in user can view, add and
+-- edit SIMs; only Admin can delete. (The server also creates this table
+-- on first use, so running this part by hand is optional.)
+CREATE TABLE IF NOT EXISTS sim_stock (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sim_code VARCHAR(50) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'New',
+    number VARCHAR(30),
+    comment VARCHAR(500),
+    updated_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_sim_stock_code (sim_code)
+);
+
 -- ---------------- invoices / invoice_items ----------------
 -- Powers the "🧾 Invoice" header button - a system-generated estimate
 -- builder (search stock or add a blank line, discount/advance, totals).
