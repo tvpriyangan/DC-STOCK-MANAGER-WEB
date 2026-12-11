@@ -2063,10 +2063,9 @@ button {
 }
 
 /* ---------------- GLASS HEADER BUTTONS (Tools, New Bill) ---------------- */
-/* Dark glass rectangles: a tinted dark body, glossy top highlight, a light
-   sweeping across every few seconds, a soft coloured glow and the icon in
-   its own glossy frame. Each colour is a variant that only sets the
-   --glass-* variables below. */
+/* Glass rectangles: a tinted body, glossy top highlight, a soft coloured
+   glow and the icon in its own glossy frame. No animation. Each colour is
+   a variant that sets the --glass-* variables below. */
 
 .glass-btn {
   --glass-top: #3a3f47;
@@ -2116,26 +2115,6 @@ button {
   z-index: -1;
 }
 
-/* Light sweeping across the glass every few seconds. */
-.glass-btn::before {
-  content: "";
-  position: absolute;
-  top: -20%;
-  bottom: -20%;
-  left: -60%;
-  width: 35%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  transform: skewX(-22deg);
-  animation: glass-shine 4.5s ease-in-out infinite;
-  pointer-events: none;
-  z-index: 1;
-}
-
-@keyframes glass-shine {
-  0%, 62% { left: -60%; }
-  100% { left: 140%; }
-}
-
 /* The icon in a small glossy square frame. */
 .glass-btn-icon {
   display: inline-flex;
@@ -2152,22 +2131,14 @@ button {
     0 0 0 1px rgba(255, 255, 255, 0.25),
     0 2px 6px rgba(0, 0, 0, 0.45);
   text-shadow: none;
-  transition: transform 0.25s ease;
 }
 
+/* No movement: hover only brightens, press only darkens. */
 .glass-btn:hover {
-  filter: brightness(1.15);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(0, 0, 0, 0.4),
-    0 6px 22px var(--glass-glow);
-}
-.glass-btn:hover .glass-btn-icon {
-  transform: rotate(-12deg) scale(1.05);
+  filter: brightness(1.12);
 }
 .glass-btn:active {
-  transform: scale(0.97);
+  filter: brightness(0.9);
 }
 .glass-btn:focus-visible {
   outline: 2px solid var(--glass-icon-light);
@@ -2183,7 +2154,21 @@ button {
   --glass-icon-dark: #e65100;
 }
 
-/* New Bill: dark navy glass, blue glow. */
+/* New Bill: rich sapphire-to-violet glass with a soft violet-blue glow,
+   so the main action stands out. */
+.glass-royal {
+  --glass-edge: rgba(199, 210, 254, 0.5);
+  --glass-glow: rgba(99, 102, 241, 0.55);
+  --glass-icon-light: #e0e7ff;
+  --glass-icon-dark: #4338ca;
+}
+.glass-btn.glass-royal {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.1) 48%, rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, 0.12) 100%),
+    linear-gradient(135deg, #1d4ed8 0%, #4f46e5 50%, #7c3aed 100%);
+}
+
+/* Dark navy glass, blue glow (spare). */
 .glass-blue {
   --glass-top: #1d3f7a;
   --glass-bottom: #0a1a3a;
@@ -2213,13 +2198,6 @@ button {
 
 .header-break {
   display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .glass-btn::before {
-    animation: none;
-    display: none;
-  }
 }
 
 /* Phones/tablets: Tools and New Bill share the bottom header row (half
@@ -2431,5 +2409,37 @@ button {
 .tool-qty-btn:disabled,
 .image-upload-actions .btn:disabled {
   opacity: 0.35;
+  cursor: default;
+}
+
+/* ---------------- GLASS LOOK FOR EVERY BUTTON ---------------- */
+/* Every .btn keeps its own colour but gets a still glass finish: a glossy
+   upper half, a light edge, an inner top highlight and a soft shadow for
+   depth. It sits last in the file so its background-image wins over the
+   colour classes' "background:" shorthand. No animation. */
+.btn {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0.1) 48%,
+    rgba(255, 255, 255, 0) 52%,
+    rgba(0, 0, 0, 0.14) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 7px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+.btn:hover {
+  filter: brightness(1.08);
+}
+.btn:active {
+  filter: brightness(0.88);
+}
+.btn:disabled {
+  filter: grayscale(0.4) brightness(0.8);
   cursor: default;
 }
