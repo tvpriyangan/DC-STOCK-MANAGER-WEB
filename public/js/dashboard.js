@@ -108,7 +108,7 @@ function showProfilePhoto(path) {
 }
 
 // Centre-crops a photo to a square of `size` px and returns a JPEG blob.
-function cropSquare(file, size = 240, quality = 0.85) {
+function cropSquare(file, size = 320, quality = 0.85) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();

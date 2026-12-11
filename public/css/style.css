@@ -439,14 +439,18 @@ button {
 }
 
 /* Profile photo: small square on the right of the Welcome bar. */
+/* A big square that fills the Welcome box from top to bottom at its right
+   edge: the negative margins cancel the box's 12px/18px padding. */
 .profile-photo {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 84px;
+  height: 84px;
   flex-shrink: 0;
+  margin: -12px -18px -12px 6px;
   padding: 0;
-  border: 2px solid var(--cyan);
-  border-radius: 8px;
+  border: none;
+  border-left: 1px solid var(--cyan);
+  border-radius: 0 5px 5px 0;
   overflow: hidden;
   background: #1e2430;
   cursor: pointer;
@@ -467,16 +471,16 @@ button {
 .profile-photo-initial {
   color: var(--cyan);
   font-weight: bold;
-  font-size: 18px;
+  font-size: 34px;
 }
 /* Small camera badge, shown on hover/focus so people know they can change it. */
 .profile-photo-cam {
   position: absolute;
   right: 0;
   bottom: 0;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1;
-  padding: 2px;
+  padding: 3px;
   background: rgba(0, 0, 0, 0.6);
   border-top-left-radius: 5px;
   opacity: 0;
@@ -1755,6 +1759,16 @@ button {
   }
   .welcome-datetime {
     align-items: flex-start;
+  }
+  /* Phones: the box stacks, so the photo is a square on the bottom row,
+     reaching the box's bottom-right corner. */
+  .profile-photo {
+    width: 72px;
+    height: 72px;
+    margin: 0 -18px -12px 0;
+    border-left: 1px solid var(--cyan);
+    border-top: 1px solid var(--cyan);
+    border-radius: 6px 0 5px 0;
   }
 }
 
