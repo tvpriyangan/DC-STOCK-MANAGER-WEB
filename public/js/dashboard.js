@@ -381,12 +381,6 @@ function initToolbar() {
     }
   });
 
-  document.getElementById('refreshBtn').addEventListener('click', async () => {
-    await loadProducts();
-    await loadDashboardCounts();
-    setStatus('Inventory Refreshed');
-  });
-
   document.getElementById('imageBtn').addEventListener('click', () => {
     const p = getSelectedProduct();
     if (!p) return alert('Please select a product first.');
@@ -866,8 +860,6 @@ function initUsersModal() {
       alert(err.message);
     }
   });
-
-  document.getElementById('userRefreshBtn').addEventListener('click', loadUsers);
 }
 
 function openUsersModal() {

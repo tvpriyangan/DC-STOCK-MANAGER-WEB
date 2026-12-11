@@ -2196,33 +2196,109 @@ button {
   --glass-icon-dark: #2e7d32;
 }
 
+/* Invoice History: warm amber glass, orange glow. */
+.glass-amber {
+  --glass-edge: rgba(255, 224, 130, 0.5);
+  --glass-glow: rgba(255, 152, 0, 0.5);
+  --glass-icon-light: #fff3e0;
+  --glass-icon-dark: #ef6c00;
+}
+.glass-btn.glass-amber {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.1) 48%, rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, 0.12) 100%),
+    linear-gradient(135deg, #f59e0b 0%, #ea580c 55%, #c2410c 100%);
+}
+
+/* Light sweeping across the glass every few seconds - only on the main
+   actions (New Bill, Invoice History), not on Tools. */
+.glass-shine::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -60%;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: skewX(-22deg);
+  animation: glass-shine 4.5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+/* Second button's sweep starts a little later, so they don't flash together. */
+.glass-shine + .glass-shine::before {
+  animation-delay: 0.6s;
+}
+@keyframes glass-shine {
+  0%, 62% { left: -60%; }
+  100% { left: 140%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-shine::before {
+    display: none;
+  }
+}
+
+/* Small red Logout, separate from the other header buttons. */
+.app-header .logout-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  line-height: 1.2;
+  flex: 0 0 auto;
+}
+
 .header-break {
   display: none;
 }
 
-/* Phones/tablets: Tools and New Bill share the bottom header row (half
-   each) instead of shrinking to icons like the other buttons. The empty
-   .header-break forces that row; the smaller row-gap keeps the header the
-   same height as before. */
+/* Phones/tablets, header in three rows:
+   1. ☰ / logo / title ... small red Logout
+   2. New Bill + Invoice History (big glass buttons, half each)
+   3. Tools, Customer Bill, Wifi, SIM Stock, Users
+   The empty .header-break ends row 2; the smaller row-gap keeps the
+   header the same height as before. */
 @media (max-width: 720px) {
   .header-actions {
     row-gap: 3px;
   }
-  .header-break {
-    display: block;
-    order: 98;
-    flex: 1 1 100%;
-    height: 0;
-  }
-  .header-actions .glass-btn {
-    order: 99;
+  .header-actions .glass-shine {
+    order: 1;
     flex: 1 1 0;
     min-width: 0;
     height: 40px;
     justify-content: center;
     font-size: 15px;
   }
+  .header-break {
+    display: block;
+    order: 2;
+    flex: 1 1 100%;
+    height: 0;
+  }
+  .header-actions .btn,
+  .header-actions .glass-dark {
+    order: 3;
+  }
+  .header-actions .glass-dark {
+    flex: 1 0 auto;
+    height: 40px;
+    justify-content: center;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
 }
+
+/* Phones: Tools becomes icon-only like the other buttons in its row. */
+@media (max-width: 600px) {
+  .header-actions .glass-dark {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 3px;
+  }
+  .header-actions .glass-dark .glass-btn-label {
+    display: none;
+  }
+}
+
 
 /* ---------------- TOOLS WINDOW ---------------- */
 

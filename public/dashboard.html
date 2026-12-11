@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=29">
+<link rel="stylesheet" href="css/style.css?v=30">
 </head>
 <body class="app-body">
 
@@ -15,16 +15,17 @@
     <img src="images/logo_v2.jpeg" alt="" class="header-logo" onerror="this.style.display='none'">
     <h1 class="header-title">DC STOCK MANAGER</h1>
     <div class="header-actions">
-      <button id="toolsBtn" class="glass-btn glass-dark" title="Tools"><span class="glass-btn-icon" aria-hidden="true">🛠️</span><span class="glass-btn-label">Tools</span></button>
+      <button id="invoiceBtn" class="glass-btn glass-royal glass-shine new-bill-btn" title="New Bill"><span class="glass-btn-icon" aria-hidden="true">🧾</span><span class="glass-btn-label">New Bill</span></button>
+      <button id="historyBtn" class="glass-btn glass-amber glass-shine" title="History"><span class="glass-btn-icon" aria-hidden="true">📜</span><span class="glass-btn-label">History</span></button>
       <span class="header-break" aria-hidden="true"></span>
-      <button id="invoiceBtn" class="glass-btn glass-royal new-bill-btn" title="New Bill"><span class="glass-btn-icon" aria-hidden="true">🧾</span><span class="glass-btn-label">New Bill</span></button>
-      <button id="invoiceHistoryBtn" class="btn btn-orange btn-sm" title="Invoice History"><span class="btn-icon">📜</span><span class="btn-label"> Invoice History</span></button>
+      <button id="toolsBtn" class="glass-btn glass-dark" title="Tools"><span class="glass-btn-icon" aria-hidden="true">🛠️</span><span class="glass-btn-label">Tools</span></button>
+      <button id="invoiceHistoryBtn" class="btn btn-orange btn-sm" title="Invoice History"><span class="btn-icon">🗂️</span><span class="btn-label"> Invoice History</span></button>
       <button id="customerBillBtn" class="btn btn-purple btn-sm" title="Customer Bill"><span class="btn-icon">🧾</span><span class="btn-label"> Customer Bill</span></button>
       <button id="wifiBtn" class="btn btn-teal btn-sm" title="Wifi Numbers"><span class="btn-icon">📶</span><span class="btn-label"> Wifi Numbers</span></button>
       <button id="simStockBtn" class="btn btn-indigo btn-sm" title="SIM Stock"><span class="btn-icon">📱</span><span class="btn-label"> SIM Stock</span></button>
       <button id="usersBtn" class="btn btn-green btn-sm" title="Users"><span class="btn-icon">👥</span><span class="btn-label"> Users</span></button>
-      <button id="logoutBtn" class="btn btn-red btn-sm" title="Logout"><span class="btn-icon">🚪</span><span class="btn-label"> Logout</span></button>
     </div>
+    <button id="logoutBtn" class="btn btn-red logout-btn" title="Logout">🚪 Logout</button>
   </header>
 
   <div class="app-layout">
@@ -95,10 +96,8 @@
         <button class="btn btn-green" id="addBtn">➕ Add</button>
         <button class="btn btn-blue" id="updateBtn">✏️ Update</button>
         <button class="btn btn-red" id="deleteBtn">🗑 Delete</button>
-        <button class="btn btn-cyan" id="refreshBtn">🔄 Refresh</button>
         <button class="btn btn-orange" id="stockBtn">📦 Stock</button>
         <button class="btn btn-blue" id="imageBtn">📷 Image</button>
-        <button class="btn btn-purple" id="historyBtn">📜 History</button>
         <button class="btn btn-red" id="outOfStockBtn">⚠ Out of Stock</button>
         <input type="search" id="searchInput" class="search-input" placeholder="🔍 Search products...">
       </div>
@@ -359,7 +358,6 @@
         <button class="btn btn-blue btn-sm" id="userEditBtn">✏ Edit User</button>
         <button class="btn btn-orange btn-sm" id="userBlockBtn">🔒 Block / Unblock</button>
         <button class="btn btn-red btn-sm" id="userDeleteBtn">🗑 Delete User</button>
-        <button class="btn btn-cyan btn-sm" id="userRefreshBtn">🔄 Refresh</button>
       </div>
       <div class="table-wrap">
         <table class="product-table">
@@ -860,6 +858,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=26"></script>
+  <script src="js/dashboard.js?v=27"></script>
 </body>
 </html>
