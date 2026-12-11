@@ -202,6 +202,17 @@ const DatabaseFunctions = {
     await pool.query(`UPDATE users SET status=? WHERE id=?`, [status, id]);
   },
 
+  // One-off repair, run at startup: an old Edit User bug could save a blank
+  // role, which locked the "admin" account out of everything Admin-only.
+  // Puts Admin back on that one account only if its role is blank.
+  async repairBlankAdminRole() {
+    const [result] = await pool.query(
+      `UPDATE users SET role='Admin'
+       WHERE LOWER(TRIM(username))='admin' AND TRIM(IFNULL(role,''))=''`
+    );
+    return result.affectedRows;
+  },
+
   async deleteUser(id) {
     await pool.query(`DELETE FROM users WHERE id=?`, [id]);
   },

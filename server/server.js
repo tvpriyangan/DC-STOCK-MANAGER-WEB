@@ -48,4 +48,8 @@ app.use('/api/tools', toolsRoutes);
 
 app.listen(PORT, () => {
   console.log(`DC STOCK MANAGER running at http://localhost:${PORT}`);
+  require('./dbFunctions')
+    .repairBlankAdminRole()
+    .then((n) => { if (n) console.log('Restored the Admin role on the "admin" account.'); })
+    .catch((err) => console.error('Admin role repair failed:', err.message));
 });

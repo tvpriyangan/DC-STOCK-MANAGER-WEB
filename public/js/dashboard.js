@@ -934,6 +934,13 @@ function openAddUserModal() {
   document.getElementById('userFormModal').classList.add('open');
 }
 
+function setSelectLoose(id, value, fallback) {
+  const select = document.getElementById(id);
+  const want = String(value || '').trim().toLowerCase();
+  const match = [...select.options].find((o) => o.value.toLowerCase() === want);
+  select.value = match ? match.value : fallback;
+}
+
 function openEditUserModal(id) {
   const u = allUsers.find((x) => x.id === id);
   if (!u) return;
@@ -942,8 +949,10 @@ function openEditUserModal(id) {
   document.getElementById('userFullName').value = u.full_name || '';
   document.getElementById('userUsername').value = u.username;
   document.getElementById('userPassword').value = '';
-  document.getElementById('userRole').value = u.role;
-  document.getElementById('userStatus').value = u.status;
+  // Match the dropdowns whatever capitals the stored value has; an unmatched
+  // value used to leave them blank and save a blank role.
+  setSelectLoose('userRole', u.role, 'User');
+  setSelectLoose('userStatus', u.status, 'Active');
   document.getElementById('userFormError').textContent = '';
   document.getElementById('userFormModal').classList.add('open');
 }
