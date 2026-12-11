@@ -2062,107 +2062,153 @@ button {
   }
 }
 
-/* ---------------- TOOLS: GLASS HEADER BUTTON ---------------- */
-/* A capsule of frosted amber glass with a round "medallion" holding the
-   icon, a glossy top highlight and a light sweep, so it stands apart
-   from the flat rectangular header buttons. */
+/* ---------------- GLASS HEADER BUTTONS (Tools, New Bill) ---------------- */
+/* Dark glass rectangles: a tinted dark body, glossy top highlight, a light
+   sweeping across every few seconds, a soft coloured glow and the icon in
+   its own glossy frame. Each colour is a variant that only sets the
+   --glass-* variables below. */
 
-.tools-glass-btn {
+.glass-btn {
+  --glass-top: #3a3f47;
+  --glass-bottom: #121417;
+  --glass-edge: rgba(255, 255, 255, 0.22);
+  --glass-glow: rgba(255, 171, 0, 0.45);
+  --glass-icon-light: #ffe082;
+  --glass-icon-dark: #e65100;
+
   position: relative;
   overflow: hidden;
   isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 16px 3px 3px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  padding: 3px 14px 3px 3px;
+  border-radius: 7px;
+  border: 1px solid var(--glass-edge);
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.14) 100%),
-    linear-gradient(135deg, rgba(255, 193, 7, 0.55), rgba(255, 111, 0, 0.35));
-  -webkit-backdrop-filter: blur(10px) saturate(160%);
-  backdrop-filter: blur(10px) saturate(160%);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.08) 100%),
+    linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -3px 8px rgba(120, 50, 0, 0.35),
-    0 0 0 1px rgba(255, 170, 0, 0.25),
-    0 4px 16px rgba(255, 152, 0, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(0, 0, 0, 0.4),
+    0 4px 16px var(--glass-glow);
   color: #fff;
   font-weight: 800;
   font-size: 13px;
   letter-spacing: 0.6px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
 /* Glossy top half. */
-.tools-glass-btn::after {
+.glass-btn::after {
   content: "";
   position: absolute;
-  inset: 1px 1px 50% 1px;
-  border-radius: 999px 999px 40% 40% / 999px 999px 100% 100%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
+  inset: 1px 1px 52% 1px;
+  border-radius: 6px 6px 50% 50% / 6px 6px 18% 18%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.02));
   pointer-events: none;
   z-index: -1;
 }
 
 /* Light sweeping across the glass every few seconds. */
-.tools-glass-btn::before {
+.glass-btn::before {
   content: "";
   position: absolute;
   top: -20%;
   bottom: -20%;
   left: -60%;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
   transform: skewX(-22deg);
-  animation: tools-shine 4.5s ease-in-out infinite;
+  animation: glass-shine 4.5s ease-in-out infinite;
   pointer-events: none;
   z-index: 1;
 }
 
-@keyframes tools-shine {
+@keyframes glass-shine {
   0%, 62% { left: -60%; }
   100% { left: 140%; }
 }
 
-.tools-glass-icon {
+/* The icon in a small glossy square frame. */
+.glass-btn-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  font-size: 16px;
-  background: radial-gradient(circle at 35% 30%, #fff8e1 0%, #ffca28 45%, #e65100 100%);
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  font-size: 15px;
+  background: radial-gradient(circle at 35% 28%, var(--glass-icon-light) 0%, var(--glass-icon-dark) 100%);
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.9),
-    inset 0 -2px 4px rgba(120, 40, 0, 0.5),
-    0 0 0 2px rgba(255, 255, 255, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.35);
+    inset 0 1px 2px rgba(255, 255, 255, 0.8),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.45);
   text-shadow: none;
   transition: transform 0.25s ease;
 }
 
-.tools-glass-btn:hover {
-  filter: brightness(1.08) saturate(1.1);
+.glass-btn:hover {
+  filter: brightness(1.15);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -3px 8px rgba(120, 50, 0, 0.35),
-    0 0 0 1px rgba(255, 190, 0, 0.45),
-    0 6px 22px rgba(255, 152, 0, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(0, 0, 0, 0.4),
+    0 6px 22px var(--glass-glow);
 }
-.tools-glass-btn:hover .tools-glass-icon {
-  transform: rotate(-15deg);
+.glass-btn:hover .glass-btn-icon {
+  transform: rotate(-12deg) scale(1.05);
 }
-.tools-glass-btn:active {
-  transform: scale(0.96);
+.glass-btn:active {
+  transform: scale(0.97);
 }
-.tools-glass-btn:focus-visible {
-  outline: 2px solid #ffe082;
+.glass-btn:focus-visible {
+  outline: 2px solid var(--glass-icon-light);
   outline-offset: 2px;
+}
+
+/* Tools: dark gunmetal glass, amber glow. */
+.glass-dark {
+  --glass-top: #3a3f47;
+  --glass-bottom: #111316;
+  --glass-glow: rgba(255, 171, 0, 0.45);
+  --glass-icon-light: #ffe082;
+  --glass-icon-dark: #e65100;
+}
+
+/* New Bill: dark navy glass, blue glow. */
+.glass-blue {
+  --glass-top: #1d3f7a;
+  --glass-bottom: #0a1a3a;
+  --glass-edge: rgba(130, 177, 255, 0.35);
+  --glass-glow: rgba(41, 121, 255, 0.5);
+  --glass-icon-light: #bbdefb;
+  --glass-icon-dark: #1565c0;
+}
+
+/* Spare colours, if a different look is wanted later. */
+.glass-red {
+  --glass-top: #7a1d24;
+  --glass-bottom: #3a0a0e;
+  --glass-edge: rgba(255, 138, 128, 0.35);
+  --glass-glow: rgba(229, 57, 53, 0.5);
+  --glass-icon-light: #ffcdd2;
+  --glass-icon-dark: #c62828;
+}
+.glass-green {
+  --glass-top: #1d6b45;
+  --glass-bottom: #08301d;
+  --glass-edge: rgba(105, 240, 174, 0.3);
+  --glass-glow: rgba(0, 200, 83, 0.45);
+  --glass-icon-light: #c8e6c9;
+  --glass-icon-dark: #2e7d32;
 }
 
 .header-break {
@@ -2170,16 +2216,16 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tools-glass-btn::before {
+  .glass-btn::before {
     animation: none;
     display: none;
   }
 }
 
-/* Phones/tablets: Tools sits on the bottom header row beside New Bill
-   (half each), instead of shrinking to an icon like the other buttons.
-   The empty .header-break forces that row; the smaller row-gap keeps the
-   header the same height as before. */
+/* Phones/tablets: Tools and New Bill share the bottom header row (half
+   each) instead of shrinking to icons like the other buttons. The empty
+   .header-break forces that row; the smaller row-gap keeps the header the
+   same height as before. */
 @media (max-width: 720px) {
   .header-actions {
     row-gap: 3px;
@@ -2190,17 +2236,13 @@ button {
     flex: 1 1 100%;
     height: 0;
   }
-  .header-actions .tools-glass-btn {
+  .header-actions .glass-btn {
     order: 99;
     flex: 1 1 0;
     min-width: 0;
     height: 40px;
     justify-content: center;
     font-size: 15px;
-  }
-  .header-actions .new-bill-btn {
-    flex: 1 1 0;
-    min-width: 0;
   }
 }
 
