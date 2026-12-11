@@ -9,6 +9,11 @@ const pool = require("./db");
 // Usernames of Admin accounts - used to hide Admin-made invoices from staff.
 const ADMIN_USERNAMES_SQL = `SELECT username FROM users WHERE LOWER(TRIM(role)) = 'admin'`;
 
+// Columns returned for a tool, including any change/delete request
+// waiting for Admin.
+const TOOL_COLUMNS = `id, name, quantity, image_path, updated_by, updated_at,
+  pending_action, pending_name, pending_quantity, pending_image_path, requested_by, request_reason`;
+
 const DatabaseFunctions = {
   // ==========================
   // PRODUCTS
@@ -461,10 +466,38 @@ const DatabaseFunctions = {
               updated_by VARCHAR(100),
               created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
               updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              pending_action VARCHAR(10) NULL,
+              pending_name VARCHAR(100) NULL,
+              pending_quantity INT NULL,
+              pending_image_path VARCHAR(255) NULL,
+              requested_by VARCHAR(100) NULL,
+              request_reason VARCHAR(200) NULL,
               UNIQUE KEY uq_tools_name (name)
           )
         `
         )
+        // Tables created before the approval feature lack the request
+        // columns: add whichever are missing.
+        .then(async () => {
+          const [cols] = await pool.query(
+            `SELECT column_name AS name FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'tools'`
+          );
+          const have = new Set(cols.map((c) => String(c.name).toLowerCase()));
+          const wanted = {
+            pending_action: "VARCHAR(10) NULL",
+            pending_name: "VARCHAR(100) NULL",
+            pending_quantity: "INT NULL",
+            pending_image_path: "VARCHAR(255) NULL",
+            requested_by: "VARCHAR(100) NULL",
+            request_reason: "VARCHAR(200) NULL",
+          };
+          for (const [name, type] of Object.entries(wanted)) {
+            if (!have.has(name)) {
+              await pool.query(`ALTER TABLE tools ADD COLUMN ${name} ${type}`);
+            }
+          }
+        })
         .catch((err) => {
           this._toolsReady = null; // retry on the next request
           throw err;
@@ -476,7 +509,7 @@ const DatabaseFunctions = {
   async listTools() {
     await this.ensureToolsTable();
     const [rows] = await pool.query(
-      `SELECT id, name, quantity, image_path, updated_by, updated_at FROM tools ORDER BY name`
+      `SELECT ${TOOL_COLUMNS} FROM tools ORDER BY name`
     );
     return rows;
   },
@@ -484,7 +517,7 @@ const DatabaseFunctions = {
   async getTool(id) {
     await this.ensureToolsTable();
     const [rows] = await pool.query(
-      `SELECT id, name, quantity, image_path, updated_by, updated_at FROM tools WHERE id = ?`,
+      `SELECT ${TOOL_COLUMNS} FROM tools WHERE id = ?`,
       [id]
     );
     return rows[0] || null;
@@ -524,6 +557,61 @@ const DatabaseFunctions = {
   async deleteTool(id) {
     await this.ensureToolsTable();
     const [result] = await pool.query(`DELETE FROM tools WHERE id = ?`, [id]);
+    return result.affectedRows;
+  },
+
+  // A non-Admin's change waits here for Admin. Each pending_* value is
+  // NULL for "no change"; pending_image_path '' means "remove the photo".
+  // Only applies when no other request is already open on the tool.
+  async requestToolChange(id, { name, quantity, image_path, username, reason }) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `UPDATE tools SET pending_action = 'change', pending_name = ?, pending_quantity = ?,
+              pending_image_path = ?, requested_by = ?, request_reason = ?
+       WHERE id = ? AND pending_action IS NULL`,
+      [name, quantity, image_path, username, reason, id]
+    );
+    return result.affectedRows;
+  },
+
+  async requestToolDelete(id, { username, reason }) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `UPDATE tools SET pending_action = 'delete', pending_name = NULL, pending_quantity = NULL,
+              pending_image_path = NULL, requested_by = ?, request_reason = ?
+       WHERE id = ? AND pending_action IS NULL`,
+      [username, reason, id]
+    );
+    return result.affectedRows;
+  },
+
+  // Admin approved a change request: apply it and close the request.
+  async applyToolChange(id, username) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `UPDATE tools SET
+              name = COALESCE(pending_name, name),
+              quantity = COALESCE(pending_quantity, quantity),
+              image_path = CASE WHEN pending_image_path IS NULL THEN image_path
+                                WHEN pending_image_path = '' THEN NULL
+                                ELSE pending_image_path END,
+              updated_by = ?,
+              pending_action = NULL, pending_name = NULL, pending_quantity = NULL,
+              pending_image_path = NULL, requested_by = NULL, request_reason = NULL
+       WHERE id = ? AND pending_action = 'change'`,
+      [username, id]
+    );
+    return result.affectedRows;
+  },
+
+  async clearToolRequest(id) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `UPDATE tools SET pending_action = NULL, pending_name = NULL, pending_quantity = NULL,
+              pending_image_path = NULL, requested_by = NULL, request_reason = NULL
+       WHERE id = ?`,
+      [id]
+    );
     return result.affectedRows;
   },
 

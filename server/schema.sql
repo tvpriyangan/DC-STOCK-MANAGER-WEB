@@ -180,10 +180,13 @@ CREATE TABLE IF NOT EXISTS invoice_items (
 
 -- ---------------- tools ----------------
 -- Powers the "🛠️ Tools" header button: every logged-in user can add a
--- tool (name, count, photo), edit it and change its count; only Admin
--- can delete. Photos are saved to public/images in the GitHub repo
--- (named tool-<name>-<id>.jpg); image_path holds that path. The server
--- also creates this table on first use.
+-- tool (name, count, photo). After that only Admin changes or deletes it
+-- directly; anyone else's change/delete needs a reason and waits for
+-- Admin approval (pending_action = 'change' | 'delete'; pending_* hold
+-- the proposed values, NULL = unchanged, pending_image_path '' = remove
+-- photo). Photos are saved to public/images in the GitHub repo (named
+-- tool-<name>-<id>.jpg); image_path holds that path. The server also
+-- creates this table, and adds any missing request columns, on first use.
 CREATE TABLE IF NOT EXISTS tools (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -192,5 +195,11 @@ CREATE TABLE IF NOT EXISTS tools (
     updated_by VARCHAR(100),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    pending_action VARCHAR(10) NULL,
+    pending_name VARCHAR(100) NULL,
+    pending_quantity INT NULL,
+    pending_image_path VARCHAR(255) NULL,
+    requested_by VARCHAR(100) NULL,
+    request_reason VARCHAR(200) NULL,
     UNIQUE KEY uq_tools_name (name)
 );

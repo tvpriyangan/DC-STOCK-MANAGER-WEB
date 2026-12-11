@@ -2357,3 +2357,37 @@ button {
     height: 34px;
   }
 }
+
+/* Tools: "requested" tag pinned on the card photo, and the proposed new
+   photo inside the request panel. */
+.tool-card-photo .tool-req-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  margin: 0;
+  z-index: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.tool-request-photo {
+  display: block;
+  width: 120px;
+  height: 90px;
+  margin-top: 6px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #fff;
+}
+.hint-inline {
+  color: var(--gray);
+  font-weight: normal;
+}
+.modal .tool-qty-input input:disabled,
+.modal #toolName:disabled {
+  background: #ddd;
+  color: #333;
+}
+.tool-qty-btn:disabled,
+.image-upload-actions .btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
