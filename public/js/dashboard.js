@@ -1956,9 +1956,10 @@ function markInvoiceDirty() {
   checkInvoiceUnlock();
 }
 
-// The Director's signature image appears only on invoices made by an Admin.
-function setInvoiceSignature(show) {
-  document.getElementById('invSign').classList.toggle('signed', !!show);
+// The Director's signature and stamp image appears on every invoice,
+// whoever made it.
+function setInvoiceSignature() {
+  document.getElementById('invSign').classList.add('signed');
 }
 
 function resetInvoiceForm() {

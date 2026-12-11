@@ -1416,7 +1416,7 @@ button {
   align-items: flex-end;
   justify-content: center;
 }
-/* Director's signature - only on invoices made by an Admin (.signed). */
+/* Director's signature and stamp - shown on every invoice (.signed). */
 .inv-sign-img {
   display: none;
   height: 84px;
