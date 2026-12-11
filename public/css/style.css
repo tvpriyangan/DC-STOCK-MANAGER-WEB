@@ -205,6 +205,19 @@ button {
 .btn-gray {
   background: #555;
 }
+/* Dark header colours */
+.btn-dark-blue {
+  background: #0d2f6b;
+}
+.btn-dark-gray {
+  background: #3a3f47;
+}
+.btn-dark-green {
+  background: #0b5a36;
+}
+.btn-dark-purple {
+  background: #4a1d7a;
+}
 
 /* ---------------- APP HEADER ---------------- */
 
