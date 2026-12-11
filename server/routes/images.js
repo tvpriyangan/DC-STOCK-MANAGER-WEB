@@ -141,3 +141,5 @@ async function serveFromGitHub(req, res, next) {
 
 module.exports = router;
 module.exports.serveFromGitHub = serveFromGitHub;
+module.exports.slugify = slugify;
+module.exports.imagesDir = imagesDir;

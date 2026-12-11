@@ -80,4 +80,30 @@ function forgetListCache() {
   listCache = { at: 0, files: [] };
 }
 
-module.exports = { isConfigured, commitImage, fetchImage, listImages, forgetListCache };
+// Deletes public/images/<filename> from the repo (one commit). Returns false
+// if the file was already gone. GitHub needs the file's current sha to delete.
+async function deleteImage(filename, username, kind = 'product') {
+  const meta = await fetch(`${apiUrl(filename)}?ref=${encodeURIComponent(BRANCH)}`, { headers: headers() });
+  if (meta.status === 404) return false;
+  if (!meta.ok) throw new Error(`GitHub lookup failed (${meta.status})`);
+  const { sha } = await meta.json();
+
+  const res = await fetch(apiUrl(filename), {
+    method: 'DELETE',
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      message: `Delete old ${kind} image ${filename} (replaced by ${username}) ${SKIP_DEPLOY_TAG}`,
+      sha,
+      branch: BRANCH,
+    }),
+  });
+  if (res.status === 404) return false;
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`GitHub delete failed (${res.status}): ${text.slice(0, 300)}`);
+  }
+  forgetListCache();
+  return true;
+}
+
+module.exports = { isConfigured, commitImage, fetchImage, listImages, forgetListCache, deleteImage };
