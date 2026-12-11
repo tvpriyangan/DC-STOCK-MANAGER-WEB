@@ -6,6 +6,8 @@
 //                            saved to public/images in the GitHub repo and on
 //                            this server's disk, and its path is returned.
 //                            Tool photos (kind=tool) are named tool-<name>-....
+//                            Profile photos (kind=profile) are named
+//                            profile-<username>-....
 //
 // serveFromGitHub is used by server.js for /images/<file> requests that the
 // static folder can't answer (a photo uploaded after the last deploy).
@@ -59,7 +61,8 @@ router.get('/', requireAuth, async (req, res) => {
       }
     }
 
-    res.json([...names].filter(isSafeImageName).sort((a, b) => a.localeCompare(b)));
+    // Profile photos are people, not products: keep them out of this list.
+    res.json([...names].filter((n) => isSafeImageName(n) && !n.startsWith('profile-')).sort((a, b) => a.localeCompare(b)));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
@@ -88,8 +91,11 @@ router.post('/upload', requireAuth, (req, res, next) => {
     return res.status(400).json({ error: 'Only JPG, PNG or WebP images can be uploaded.' });
   }
 
-  const kind = req.body.kind === 'tool' ? 'tool' : 'product';
-  const baseName = kind === 'tool' ? 'tool-' + slugify(req.body.tool_name) : slugify(req.body.product_name);
+  const kind = ['tool', 'profile'].includes(req.body.kind) ? req.body.kind : 'product';
+  const baseName =
+    kind === 'tool' ? 'tool-' + slugify(req.body.tool_name)
+    : kind === 'profile' ? 'profile-' + slugify(req.user.username)
+    : slugify(req.body.product_name);
   const filename = `${baseName}-${Date.now().toString(36)}${ext}`;
 
   try {

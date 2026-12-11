@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(50) UNIQUE NOT NULL,
     password VARCHAR(100) NOT NULL,
     role VARCHAR(20) NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'Active'
+    status VARCHAR(20) NOT NULL DEFAULT 'Active',
+    photo_path VARCHAR(255) NULL
 );
 
 -- If you already had a `users` table without full_name/status

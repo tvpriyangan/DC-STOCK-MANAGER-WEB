@@ -84,6 +84,95 @@ function initHeader() {
   });
 
   document.getElementById('usersBtn').addEventListener('click', openUsersModal);
+  initProfilePhoto();
+}
+
+// ================= PROFILE PHOTO =================
+// A small square photo on the right of the Welcome bar. Each user taps it to
+// pick or take their own photo; it is cropped to a square in the browser,
+// saved to public/images in the GitHub repo (profile-<username>-<id>.jpg),
+// and its path is stored on the user.
+
+function showProfilePhoto(path) {
+  const img = document.getElementById('profilePhotoImg');
+  const initial = document.getElementById('profilePhotoInitial');
+  if (path) {
+    img.src = path;
+    img.hidden = false;
+    initial.hidden = true;
+  } else {
+    img.hidden = true;
+    img.removeAttribute('src');
+    initial.hidden = false;
+  }
+}
+
+// Centre-crops a photo to a square of `size` px and returns a JPEG blob.
+function cropSquare(file, size = 240, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = (img.naturalWidth - side) / 2;
+      const sy = (img.naturalHeight - side) / 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Could not process the image.'))),
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('This image format is not supported. Please use a JPG or PNG photo.'));
+    };
+    img.src = url;
+  });
+}
+
+function initProfilePhoto() {
+  const btn = document.getElementById('profilePhotoBtn');
+  const input = document.getElementById('profilePhotoInput');
+  const name = (currentUser.full_name || currentUser.username || '?').trim();
+  document.getElementById('profilePhotoInitial').textContent = (name[0] || '?').toUpperCase();
+
+  // If a saved photo can't be loaded, fall back to the initial.
+  document.getElementById('profilePhotoImg').addEventListener('error', () => showProfilePhoto(null));
+
+  API.get('/profile/photo')
+    .then((r) => showProfilePhoto(r.photo_path))
+    .catch(() => {});
+
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    btn.classList.add('busy');
+    btn.disabled = true;
+    try {
+      const blob = await cropSquare(file);
+      const form = new FormData();
+      form.append('kind', 'profile');
+      form.append('image', blob, 'profile.jpg');
+      const uploaded = await API.post('/images/upload', form, true);
+      const saved = await API.put('/profile/photo', { photo_path: uploaded.image_path });
+      showProfilePhoto(saved.photo_path);
+      setStatus('Profile photo updated.');
+    } catch (err) {
+      alert('Could not update profile photo: ' + err.message);
+    } finally {
+      btn.classList.remove('busy');
+      btn.disabled = false;
+    }
+  });
 }
 
 // ================= SIDEBAR =================

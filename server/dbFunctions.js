@@ -202,6 +202,40 @@ const DatabaseFunctions = {
     await pool.query(`UPDATE users SET status=? WHERE id=?`, [status, id]);
   },
 
+  // Profile photo: users.photo_path holds images/profile-<name>-<id>.jpg
+  // (the photo itself is in public/images in the GitHub repo). The column is
+  // added on first use if the table doesn't have it yet.
+  ensureUserPhotoColumn() {
+    if (!this._userPhotoReady) {
+      this._userPhotoReady = pool
+        .query(
+          `SELECT column_name AS name FROM information_schema.columns
+           WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'photo_path'`
+        )
+        .then(async ([cols]) => {
+          if (!cols.length) {
+            await pool.query(`ALTER TABLE users ADD COLUMN photo_path VARCHAR(255) NULL`);
+          }
+        })
+        .catch((err) => {
+          this._userPhotoReady = null; // try again next time
+          throw err;
+        });
+    }
+    return this._userPhotoReady;
+  },
+
+  async getUserPhoto(username) {
+    await this.ensureUserPhotoColumn();
+    const [rows] = await pool.query(`SELECT photo_path FROM users WHERE username=?`, [username]);
+    return rows[0] ? rows[0].photo_path || null : null;
+  },
+
+  async setUserPhoto(username, photoPath) {
+    await this.ensureUserPhotoColumn();
+    await pool.query(`UPDATE users SET photo_path=? WHERE username=?`, [photoPath, username]);
+  },
+
   // One-off repair, run at startup: an old Edit User bug could save a blank
   // role, which locked the "admin" account out of everything Admin-only.
   // Puts Admin back on that one account only if its role is blank.
