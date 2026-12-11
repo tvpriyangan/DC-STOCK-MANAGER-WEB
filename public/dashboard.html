@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=34">
+<link rel="stylesheet" href="css/style.css?v=35">
 </head>
 <body class="app-body">
 
@@ -55,27 +55,29 @@
     <main class="main-content">
 
       <!-- Welcome bar -->
+      <!-- Left: name, then date and time, then Stock Value (Admin).
+           Right: the profile photo, filling the box from top to bottom. -->
       <div class="welcome-bar">
-        <div class="welcome-left">
-          <span id="welcomeText">👋 Welcome</span>
-        </div>
-        <button id="valuationBtn" style="display:none" class="valuation-pill" title="Total value of all stock currently on hand — tap for a category breakdown">
-          <span class="valuation-pill-label">💰 Stock Value</span>
-          <span class="valuation-pill-value" id="valuationHeaderValue">Rs …</span>
-        </button>
-        <div class="welcome-right">
+        <div class="welcome-info">
+          <div class="welcome-left">
+            <span id="welcomeText">👋 Welcome</span>
+          </div>
           <div class="welcome-datetime">
             <span id="dateText"></span>
             <span id="timeText"></span>
           </div>
-          <!-- Profile photo: tap to add or change your own (square, small). -->
-          <button type="button" id="profilePhotoBtn" class="profile-photo" title="Tap to add or change your profile photo">
-            <img id="profilePhotoImg" alt="Profile photo" hidden>
-            <span id="profilePhotoInitial" class="profile-photo-initial">?</span>
-            <span class="profile-photo-cam">📷</span>
+          <button id="valuationBtn" style="display:none" class="valuation-pill" title="Total value of all stock currently on hand — tap for a category breakdown">
+            <span class="valuation-pill-label">💰 Stock Value</span>
+            <span class="valuation-pill-value" id="valuationHeaderValue">Rs …</span>
           </button>
-          <input type="file" id="profilePhotoInput" accept="image/*" hidden>
         </div>
+        <!-- Profile photo: tap to add or change your own. -->
+        <button type="button" id="profilePhotoBtn" class="profile-photo" title="Tap to add or change your profile photo">
+          <img id="profilePhotoImg" alt="Profile photo" hidden>
+          <span id="profilePhotoInitial" class="profile-photo-initial">?</span>
+          <span class="profile-photo-cam">📷</span>
+        </button>
+        <input type="file" id="profilePhotoInput" accept="image/*" hidden>
       </div>
 
       <!-- Dashboard cards -->
