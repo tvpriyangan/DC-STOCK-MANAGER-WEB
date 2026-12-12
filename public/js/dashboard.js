@@ -68,11 +68,15 @@ document.addEventListener('DOMContentLoaded', () => {
 // ================= HEADER =================
 
 function initHeader() {
-  // Line 1: WELCOME Admin / WELCOME Technician (everyone who isn't Admin).
+  // Line 1: WELCOME Director (Priyangan), WELCOME Admin, or WELCOME
+  // Technician (everyone who isn't Admin). Only the greeting changes, not
+  // what the account is allowed to do.
   // Line 2: Mr.<full name>, unless the name already starts with a title.
   const isAdmin = (currentUser.role || '').trim().toLowerCase() === 'admin';
-  document.getElementById('welcomeText').textContent = 'WELCOME ' + (isAdmin ? 'Admin' : 'Technician');
   const name = (currentUser.full_name || currentUser.username || '').trim();
+  const isDirector = /priyangan/i.test(`${currentUser.username || ''} ${currentUser.full_name || ''}`);
+  document.getElementById('welcomeText').textContent =
+    'WELCOME ' + (isDirector ? 'Director' : isAdmin ? 'Admin' : 'Technician');
   document.getElementById('welcomeName').textContent =
     /^(mr|mrs|ms|miss|dr)\b\.?/i.test(name) ? name : 'Mr.' + name;
 
