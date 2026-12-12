@@ -2614,3 +2614,56 @@ button {
   filter: grayscale(0.4) brightness(0.8);
   cursor: default;
 }
+
+
+/* ---------------- VAIRAVAR IMAGE ---------------- */
+
+/* Between the New Bill and History buttons in the header. */
+.header-vairavar {
+  height: 44px;
+  width: auto;
+  flex: 0 0 auto;
+  align-self: center;
+  filter: drop-shadow(0 0 6px rgba(255, 193, 7, 0.45));
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  /* Same row as the two big buttons, between them. */
+  .header-actions .header-vairavar {
+    order: 1;
+    height: 40px;
+  }
+}
+
+/* Loading screen shown on every open/refresh, then faded out. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, #2a1a05 0%, #000 70%);
+  opacity: 1;
+  transition: opacity 0.5s ease, visibility 0.5s ease;
+}
+.splash img {
+  max-height: 60vh;
+  max-width: 70vw;
+  width: auto;
+  height: auto;
+  filter: drop-shadow(0 0 24px rgba(255, 193, 7, 0.55));
+  animation: splash-in 0.8s ease-out both;
+}
+.splash.splash-hide {
+  opacity: 0;
+  visibility: hidden;
+}
+@keyframes splash-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash img { animation: none; }
+}

@@ -5,9 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=38">
+<link rel="stylesheet" href="css/style.css?v=39">
 </head>
 <body class="app-body">
+
+  <!-- Loading screen: vairavar.png shows on every open/refresh, then fades out. -->
+  <div id="splash" class="splash" aria-hidden="true"><img src="images/vairavar-splash.png" alt=""></div>
+  <script>
+    (function () {
+      var splash = document.getElementById('splash'), start = Date.now(), done = false;
+      function hide() {
+        if (done) return;
+        done = true;
+        setTimeout(function () {
+          splash.classList.add('splash-hide');
+          setTimeout(function () { splash.remove(); }, 600);
+        }, Math.max(0, 1500 - (Date.now() - start)));
+      }
+      window.addEventListener('load', hide);
+      setTimeout(hide, 5000);
+    })();
+  </script>
 
   <!-- ===================== HEADER ===================== -->
   <header class="app-header">
@@ -16,6 +34,7 @@
     <h1 class="header-title">DC STOCK MANAGER</h1>
     <div class="header-actions">
       <button id="invoiceBtn" class="glass-btn glass-royal glass-shine new-bill-btn" title="New Bill"><span class="glass-btn-icon" aria-hidden="true">🧾</span><span class="glass-btn-label">New Bill</span></button>
+      <img src="images/vairavar-icon.png" alt="" class="header-vairavar" aria-hidden="true">
       <button id="historyBtn" class="glass-btn glass-amber glass-shine" title="History"><span class="glass-btn-icon" aria-hidden="true">📜</span><span class="glass-btn-label">History</span></button>
       <span class="header-break" aria-hidden="true"></span>
       <button id="toolsBtn" class="glass-btn glass-dark" title="Tools"><span class="glass-btn-icon" aria-hidden="true">🛠️</span><span class="glass-btn-label">Tools</span></button>

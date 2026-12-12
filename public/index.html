@@ -5,9 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager - Login</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=24">
+<link rel="stylesheet" href="css/style.css?v=39">
 </head>
 <body class="login-body">
+
+  <!-- Loading screen: vairavar.png shows on every open/refresh, then fades out. -->
+  <div id="splash" class="splash" aria-hidden="true"><img src="images/vairavar-splash.png" alt=""></div>
+  <script>
+    (function () {
+      var splash = document.getElementById('splash'), start = Date.now(), done = false;
+      function hide() {
+        if (done) return;
+        done = true;
+        setTimeout(function () {
+          splash.classList.add('splash-hide');
+          setTimeout(function () { splash.remove(); }, 600);
+        }, Math.max(0, 1500 - (Date.now() - start)));
+      }
+      window.addEventListener('load', hide);
+      setTimeout(hide, 5000);
+    })();
+  </script>
 
   <div class="login-card">
 
