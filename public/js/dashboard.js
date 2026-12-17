@@ -57,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSimFormModal();
   initToolsModal();
   initToolFormModal();
+  initToolPhotos();
   initInvoiceModal();
   initInvoiceHistoryModal();
   initValuationModal();
@@ -1274,6 +1275,9 @@ function openWifiFormModal() {
 // approves or rejects it. A new photo is shrunk here, then uploaded to
 // public/images in the GitHub repo (like product photos) and the tool
 // keeps its path.
+// More photos of one tool (e.g. one per driller): anyone taps 📷 on the
+// card (or Add Photo in the tool's window) and the photo is saved at once,
+// no reason needed. Deleting one of them follows the request rules above.
 
 let allTools = [];
 let toolsFilter = '';      // '' | 'Requested'
@@ -1284,7 +1288,24 @@ let toolPhotoPreviewUrl = null;
 function toolRequestLabel(t) {
   if (t.pending_action === 'change') return '⏳ Change requested';
   if (t.pending_action === 'delete') return '⏳ Delete requested';
+  if (toolPhotoRequests(t).length) return '⏳ Photo delete requested';
   return '';
+}
+
+// Extra photos someone asked to delete (waiting for Admin).
+function toolPhotoRequests(t) {
+  return (t.photos || []).filter((p) => p.delete_requested_by);
+}
+
+function toolHasRequest(t) {
+  return !!t.pending_action || toolPhotoRequests(t).length > 0;
+}
+
+// Main photo first, then the extra ones: [{ src, by, photo }].
+function toolAllPhotos(t) {
+  const list = t.image_path ? [{ src: t.image_path, by: '', photo: null }] : [];
+  (t.photos || []).forEach((p) => list.push({ src: p.image_path, by: p.added_by || '', photo: p }));
+  return list;
 }
 
 // "count 5 → 3 · name A → B · new photo" for a change request.
@@ -1311,6 +1332,24 @@ function initToolsModal() {
     });
   });
 
+  // 📷 on a card opens the camera (or the file picker on a PC).
+  const cameraInput = document.getElementById('toolCardCameraInput');
+  let cameraToolId = null;
+  cameraInput.addEventListener('change', async () => {
+    const file = cameraInput.files && cameraInput.files[0];
+    cameraInput.value = '';
+    const tool = allTools.find((t) => t.id === cameraToolId);
+    if (!file || !tool) return;
+    setStatus(`Saving photo for ${tool.name}...`);
+    try {
+      await addToolPhoto(tool, file);
+      setStatus(`Photo added to ${tool.name}.`);
+    } catch (err) {
+      setStatus('');
+      alert(err.message);
+    }
+  });
+
   // One listener for every card. +/-: Admin changes the count at once;
   // anyone else gets the form with the new count, to send as a request.
   document.getElementById('toolsGrid').addEventListener('click', (e) => {
@@ -1318,6 +1357,12 @@ function initToolsModal() {
     if (!card) return;
     const tool = allTools.find((t) => t.id === Number(card.dataset.id));
     if (!tool) return;
+    if (e.target.closest('[data-add-photo]')) {
+      // 📷 on a card: take a photo and it is saved at once (no reason).
+      cameraToolId = tool.id;
+      cameraInput.click();
+      return;
+    }
     const stepBtn = e.target.closest('[data-change]');
     const change = stepBtn ? Number(stepBtn.dataset.change) : 0;
     if (change && isAdminUser()) changeToolCount(tool, change);
@@ -1343,17 +1388,22 @@ async function loadTools() {
 }
 
 function toolCardHtml(t) {
-  const photo = t.image_path
-    ? `<img src="${escapeHtml(t.image_path)}" alt="${escapeHtml(t.name)}" loading="lazy">`
+  const photos = toolAllPhotos(t);
+  const photo = photos.length
+    ? `<img src="${escapeHtml(photos[0].src)}" alt="${escapeHtml(t.name)}" loading="lazy">`
     : '<span class="tool-card-noimg">🛠️</span>';
+  const photoReqs = toolPhotoRequests(t);
   const reqTitle = t.pending_action
     ? `Requested by ${t.requested_by || 'unknown'}${t.request_reason ? ' · Reason: ' + t.request_reason : ''}`
+    : photoReqs.map((p) => `Photo delete requested by ${p.delete_requested_by} · Reason: ${p.delete_reason || '-'}`).join('\n');
+  const reqKind = t.pending_action || 'delete';
+  const reqTag = toolHasRequest(t)
+    ? `<span class="tool-req-tag sim-req-tag sim-req-${reqKind}" title="${escapeHtml(reqTitle)}">${toolRequestLabel(t)}</span>`
     : '';
-  const reqTag = t.pending_action
-    ? `<span class="tool-req-tag sim-req-tag sim-req-${t.pending_action}" title="${escapeHtml(reqTitle)}">${toolRequestLabel(t)}</span>`
-    : '';
+  const countBadge = photos.length > 1 ? `<span class="tool-photo-count" title="${photos.length} photos">📷 ${photos.length}</span>` : '';
+  const cameraBtn = `<button type="button" class="tool-card-camera" data-add-photo title="Add a photo" aria-label="Add a photo of ${escapeHtml(t.name)}">📷</button>`;
   return `<div class="tool-card${t.quantity === 0 ? ' tool-card-empty' : ''}" data-id="${t.id}">
-    <div class="tool-card-photo">${photo}${reqTag}</div>
+    <div class="tool-card-photo">${photo}${reqTag}${countBadge}${cameraBtn}</div>
     <div class="tool-card-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</div>
     <div class="tool-card-qty">
       <button type="button" class="tool-qty-btn" data-change="-1" aria-label="One less"${t.quantity === 0 ? ' disabled' : ''}>−</button>
@@ -1370,10 +1420,10 @@ function renderToolsGrid() {
   const keyword = document.getElementById('toolsSearch').value.trim().toLowerCase();
 
   document.getElementById('toolsCountAll').textContent = allTools.length;
-  document.getElementById('toolsCountRequested').textContent = allTools.filter((t) => t.pending_action).length;
+  document.getElementById('toolsCountRequested').textContent = allTools.filter(toolHasRequest).length;
 
   const rows = allTools.filter((t) =>
-    (!toolsFilter || !!t.pending_action) &&
+    (!toolsFilter || toolHasRequest(t)) &&
     (!keyword || t.name.toLowerCase().includes(keyword))
   );
   grid.innerHTML = rows.map(toolCardHtml).join('');
@@ -1424,6 +1474,187 @@ async function uploadToolPhoto(blob, toolName) {
   } catch (err) {
     throw new Error('Photo upload failed: ' + err.message);
   }
+}
+
+// ---- More photos of one tool ----
+
+// Shrinks, uploads and saves one more photo of a tool, straight away (no
+// reason, no approval), then refreshes the tool everywhere it is shown.
+async function addToolPhoto(tool, file) {
+  const blob = await compressImage(file, 800, 0.75);
+  const imagePath = await uploadToolPhoto(blob, tool.name);
+  const updated = await API.post(`/tools/${tool.id}/photos`, { image_path: imagePath });
+  replaceTool(updated);
+  return updated;
+}
+
+// Puts a tool as the server returned it into allTools and redraws.
+function replaceTool(updated) {
+  if (!updated || !updated.id) return;
+  const i = allTools.findIndex((t) => t.id === updated.id);
+  if (i >= 0) allTools[i] = updated;
+  renderToolsGrid();
+  if (editingToolId === updated.id) renderToolPhotosStrip();
+}
+
+// The "More Photos" row in the tool window: one thumbnail per extra photo.
+// 🗑: Admin deletes at once; others send a delete request with a reason.
+// A photo with a request shows ⏳, and Admin gets ✅ / ✖ on it.
+function renderToolPhotosStrip() {
+  const strip = document.getElementById('toolPhotosStrip');
+  const tool = allTools.find((t) => t.id === editingToolId);
+  const photos = (tool && tool.photos) || [];
+  const admin = isAdminUser();
+  document.getElementById('toolPhotosCount').textContent = photos.length ? `(${photos.length})` : '';
+  if (!photos.length) {
+    strip.innerHTML = '<span class="tool-photos-empty">No more photos yet. Tap 📷 Add Photo.</span>';
+    return;
+  }
+  strip.innerHTML = photos.map((p) => {
+    const req = p.delete_requested_by;
+    const reqTitle = req ? `Delete requested by ${req} · Reason: ${p.delete_reason || '-'}` : '';
+    let actions;
+    if (req && admin) {
+      actions = `<button type="button" class="tool-thumb-btn tool-thumb-ok" data-photo-decision="approve" title="Approve delete">✅</button>` +
+                `<button type="button" class="tool-thumb-btn" data-photo-decision="reject" title="Reject delete">✖</button>`;
+    } else if (req) {
+      actions = '';
+    } else {
+      actions = `<button type="button" class="tool-thumb-btn" data-photo-delete title="${admin ? 'Delete photo' : 'Request delete'}">🗑</button>`;
+    }
+    return `<div class="tool-thumb${req ? ' tool-thumb-requested' : ''}" data-photo-id="${p.id}" title="${escapeHtml(reqTitle || 'Added by ' + (p.added_by || 'unknown'))}">
+      <img src="${escapeHtml(p.image_path)}" alt="" loading="lazy">
+      ${req ? '<span class="tool-thumb-req">⏳</span>' : ''}
+      <div class="tool-thumb-actions">${actions}</div>
+    </div>`;
+  }).join('');
+}
+
+function initToolPhotos() {
+  const errorText = document.getElementById('toolFormError');
+  const takeInput = document.getElementById('toolAddPhotoTakeInput');
+  const chooseInput = document.getElementById('toolAddPhotoChooseInput');
+  document.getElementById('toolAddPhotoTakeBtn').addEventListener('click', () => takeInput.click());
+  document.getElementById('toolAddPhotoChooseBtn').addEventListener('click', () => chooseInput.click());
+
+  // Each picked photo is saved at once, one after another.
+  const onPicked = async (input) => {
+    const files = Array.from(input.files || []);
+    input.value = '';
+    const tool = allTools.find((t) => t.id === editingToolId);
+    if (!files.length || !tool) return;
+    const buttons = ['toolAddPhotoTakeBtn', 'toolAddPhotoChooseBtn'].map((id) => document.getElementById(id));
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      for (let i = 0; i < files.length; i++) {
+        errorText.textContent = `Saving photo ${i + 1} of ${files.length}...`;
+        await addToolPhoto(allTools.find((t) => t.id === tool.id) || tool, files[i]);
+      }
+      errorText.textContent = '';
+      setStatus(`${files.length} photo(s) added to ${tool.name}.`);
+    } catch (err) {
+      errorText.textContent = err.message;
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
+  takeInput.addEventListener('change', () => onPicked(takeInput));
+  chooseInput.addEventListener('change', () => onPicked(chooseInput));
+
+  document.getElementById('toolPhotosStrip').addEventListener('click', async (e) => {
+    const thumb = e.target.closest('.tool-thumb[data-photo-id]');
+    const tool = allTools.find((t) => t.id === editingToolId);
+    if (!thumb || !tool) return;
+    const photo = (tool.photos || []).find((p) => p.id === Number(thumb.dataset.photoId));
+    if (!photo) return;
+    errorText.textContent = '';
+
+    try {
+      if (e.target.closest('[data-photo-delete]')) {
+        const admin = isAdminUser();
+        let reason = '';
+        if (admin) {
+          if (!confirm(`Delete this photo of "${tool.name}"? This cannot be undone.`)) return;
+        } else {
+          reason = (prompt(`Why should this photo of "${tool.name}" be deleted? (one line)`) || '').replace(/\s+/g, ' ').trim();
+          if (!reason) return;
+        }
+        const result = await API.post(`/tools/${tool.id}/photos/${photo.id}/delete`, { reason });
+        replaceTool(result);
+        setStatus(result.deleted ? `Photo of ${tool.name} deleted.` : `Photo delete request for ${tool.name} sent to Admin.`);
+        return;
+      }
+      const decisionBtn = e.target.closest('[data-photo-decision]');
+      if (decisionBtn) {
+        const decision = decisionBtn.dataset.photoDecision;
+        if (decision === 'approve' && !confirm(`Approve deleting this photo of "${tool.name}"? This cannot be undone.`)) return;
+        replaceTool(await API.post(`/tools/${tool.id}/photos/${photo.id}/${decision}`, {}));
+        setStatus(`Photo delete request for ${tool.name} ${decision === 'approve' ? 'approved' : 'rejected'}.`);
+        return;
+      }
+    } catch (err) {
+      errorText.textContent = err.message;
+      return;
+    }
+
+    // Tapped the photo itself: show it big, with the tool's other photos.
+    const all = toolAllPhotos(tool);
+    openToolPhotoViewer(tool, Math.max(0, all.findIndex((x) => x.photo && x.photo.id === photo.id)));
+  });
+
+  // Tapping the main photo in the window also opens the viewer.
+  document.getElementById('toolPhotoPreview').addEventListener('click', (e) => {
+    const tool = allTools.find((t) => t.id === editingToolId);
+    if (!tool || toolPhotoChange !== undefined || !tool.image_path) return; // a new unsaved photo: camera as before
+    e.stopPropagation();
+    openToolPhotoViewer(tool, 0);
+  });
+
+  // Viewer: ‹ › to move, ✖ / Esc / tap outside to close.
+  const viewer = document.getElementById('toolPhotoViewer');
+  document.getElementById('toolViewerClose').addEventListener('click', closeToolPhotoViewer);
+  document.getElementById('toolViewerPrev').addEventListener('click', () => stepToolPhotoViewer(-1));
+  document.getElementById('toolViewerNext').addEventListener('click', () => stepToolPhotoViewer(1));
+  viewer.addEventListener('click', (e) => { if (e.target === viewer) closeToolPhotoViewer(); });
+  document.addEventListener('keydown', (e) => {
+    if (!viewer.classList.contains('open')) return;
+    if (e.key === 'Escape') closeToolPhotoViewer();
+    else if (e.key === 'ArrowLeft') stepToolPhotoViewer(-1);
+    else if (e.key === 'ArrowRight') stepToolPhotoViewer(1);
+  });
+}
+
+let viewerPhotos = [];
+let viewerIndex = 0;
+let viewerToolName = '';
+
+function openToolPhotoViewer(tool, index) {
+  viewerPhotos = toolAllPhotos(tool);
+  if (!viewerPhotos.length) return;
+  viewerToolName = tool.name;
+  viewerIndex = index;
+  showToolPhotoViewer();
+  document.getElementById('toolPhotoViewer').classList.add('open');
+}
+
+function showToolPhotoViewer() {
+  const item = viewerPhotos[viewerIndex];
+  document.getElementById('toolViewerImg').src = item.src;
+  document.getElementById('toolViewerCaption').textContent =
+    `${viewerToolName} · ${viewerIndex + 1} / ${viewerPhotos.length}` +
+    (item.photo ? ` · added by ${item.by || 'unknown'}` : ' · main photo');
+  const many = viewerPhotos.length > 1;
+  document.getElementById('toolViewerPrev').style.display = many ? '' : 'none';
+  document.getElementById('toolViewerNext').style.display = many ? '' : 'none';
+}
+
+function stepToolPhotoViewer(step) {
+  viewerIndex = (viewerIndex + step + viewerPhotos.length) % viewerPhotos.length;
+  showToolPhotoViewer();
+}
+
+function closeToolPhotoViewer() {
+  document.getElementById('toolPhotoViewer').classList.remove('open');
 }
 
 function showToolPhoto(src) {
@@ -1548,7 +1779,7 @@ function initToolFormModal() {
       else await API.post('/tools', payload);
       overlay.classList.remove('open');
       await loadTools();
-      if (!editingToolId) setStatus(`Tool ${payload.name} added.`);
+      if (!editingToolId) setStatus(`Tool ${payload.name} added. Tap 📷 on it to add more photos.`);
       else if (isRequest) setStatus(`Change for tool ${payload.name} sent to Admin for approval.`);
       else setStatus(`Tool ${payload.name} updated.`);
     } catch (err) {
@@ -1619,6 +1850,10 @@ function openToolFormModal(tool, countChange = 0) {
   document.getElementById('toolName').value = tool ? tool.name : '';
   document.getElementById('toolQuantity').value = tool ? Math.max(0, tool.quantity + countChange) : 1;
   showToolPhoto(tool ? tool.image_path : null);
+
+  // More photos: only for a saved tool (a new one gets them after Save).
+  document.getElementById('toolMorePhotos').style.display = tool ? '' : 'none';
+  if (tool) renderToolPhotosStrip();
 
   // Non-admin on an existing tool: explain that changes need approval.
   const note = document.getElementById('toolFormNote');

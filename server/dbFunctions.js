@@ -13,6 +13,8 @@ const ADMIN_USERNAMES_SQL = `SELECT username FROM users WHERE LOWER(TRIM(role)) 
 // waiting for Admin.
 const TOOL_COLUMNS = `id, name, quantity, image_path, updated_by, updated_at,
   pending_action, pending_name, pending_quantity, pending_image_path, requested_by, request_reason`;
+// Columns returned for each extra photo of a tool, with any delete request.
+const TOOL_PHOTO_COLUMNS = `id, image_path, added_by, created_at, delete_requested_by, delete_reason`;
 
 const DatabaseFunctions = {
   // ==========================
@@ -542,6 +544,20 @@ const DatabaseFunctions = {
               await pool.query(`ALTER TABLE tools ADD COLUMN ${name} ${type}`);
             }
           }
+          // More photos of one tool (e.g. one per driller), besides its
+          // main photo in tools.image_path.
+          await pool.query(`
+            CREATE TABLE IF NOT EXISTS tool_photos (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                tool_id INT NOT NULL,
+                image_path VARCHAR(255) NOT NULL,
+                added_by VARCHAR(100),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                delete_requested_by VARCHAR(100) NULL,
+                delete_reason VARCHAR(200) NULL,
+                KEY idx_tool_photos_tool (tool_id)
+            )
+          `);
         })
         .catch((err) => {
           this._toolsReady = null; // retry on the next request
@@ -551,11 +567,22 @@ const DatabaseFunctions = {
     return this._toolsReady;
   },
 
+  // Each tool comes with photos: its extra photos, oldest first, each
+  // { id, image_path, added_by, created_at, delete_requested_by, delete_reason }
+  // (delete_requested_by set = a non-Admin asked to delete it).
   async listTools() {
     await this.ensureToolsTable();
     const [rows] = await pool.query(
       `SELECT ${TOOL_COLUMNS} FROM tools ORDER BY name`
     );
+    const [photos] = await pool.query(
+      `SELECT tool_id, ${TOOL_PHOTO_COLUMNS} FROM tool_photos ORDER BY id`
+    );
+    const byTool = new Map(rows.map((t) => [t.id, (t.photos = [])]));
+    for (const { tool_id, ...photo } of photos) {
+      const list = byTool.get(tool_id);
+      if (list) list.push(photo);
+    }
     return rows;
   },
 
@@ -565,7 +592,62 @@ const DatabaseFunctions = {
       `SELECT ${TOOL_COLUMNS} FROM tools WHERE id = ?`,
       [id]
     );
-    return rows[0] || null;
+    if (!rows[0]) return null;
+    const [photos] = await pool.query(
+      `SELECT ${TOOL_PHOTO_COLUMNS} FROM tool_photos WHERE tool_id = ? ORDER BY id`,
+      [id]
+    );
+    return { ...rows[0], photos };
+  },
+
+  // A non-Admin asks to delete a photo; waits for Admin. Only if no
+  // request is already open on it.
+  async requestToolPhotoDelete(photoId, { username, reason }) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `UPDATE tool_photos SET delete_requested_by = ?, delete_reason = ?
+       WHERE id = ? AND delete_requested_by IS NULL`,
+      [username, reason, photoId]
+    );
+    return result.affectedRows;
+  },
+
+  async clearToolPhotoRequest(photoId) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `UPDATE tool_photos SET delete_requested_by = NULL, delete_reason = NULL WHERE id = ?`,
+      [photoId]
+    );
+    return result.affectedRows;
+  },
+
+  async addToolPhoto(toolId, imagePath, username) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(
+      `INSERT INTO tool_photos (tool_id, image_path, added_by) VALUES (?, ?, ?)`,
+      [toolId, imagePath, username]
+    );
+    return result.insertId;
+  },
+
+  async deleteToolPhoto(photoId) {
+    await this.ensureToolsTable();
+    const [result] = await pool.query(`DELETE FROM tool_photos WHERE id = ?`, [photoId]);
+    return result.affectedRows;
+  },
+
+  // True if any product or tool still shows this image file, so it must
+  // stay in GitHub.
+  async isImageInUse(imagePath) {
+    await this.ensureToolsTable();
+    const [rows] = await pool.query(
+      `SELECT 1 FROM products WHERE image_path = ?
+       UNION ALL SELECT 1 FROM tools WHERE image_path = ? OR pending_image_path = ?
+       UNION ALL SELECT 1 FROM tool_photos WHERE image_path = ?
+       LIMIT 1`,
+      [imagePath, imagePath, imagePath, imagePath]
+    );
+    return rows.length > 0;
   },
 
   async addTool({ name, quantity, image_path, username }) {
@@ -602,6 +684,7 @@ const DatabaseFunctions = {
   async deleteTool(id) {
     await this.ensureToolsTable();
     const [result] = await pool.query(`DELETE FROM tools WHERE id = ?`, [id]);
+    await pool.query(`DELETE FROM tool_photos WHERE tool_id = ?`, [id]);
     return result.affectedRows;
   },
 

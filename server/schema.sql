@@ -204,3 +204,18 @@ CREATE TABLE IF NOT EXISTS tools (
     request_reason VARCHAR(200) NULL,
     UNIQUE KEY uq_tools_name (name)
 );
+
+-- More photos of one tool (e.g. one per driller), besides its main photo
+-- in tools.image_path. Anyone adds one at once (📷 on the tool card).
+-- Deleting one: Admin at once; anyone else sets delete_requested_by /
+-- delete_reason and waits for Admin. The server also creates this table.
+CREATE TABLE IF NOT EXISTS tool_photos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tool_id INT NOT NULL,
+    image_path VARCHAR(255) NOT NULL,
+    added_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    delete_requested_by VARCHAR(100) NULL,
+    delete_reason VARCHAR(200) NULL,
+    KEY idx_tool_photos_tool (tool_id)
+);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=39">
+<link rel="stylesheet" href="css/style.css?v=40">
 </head>
 <body class="app-body">
 
@@ -549,6 +549,7 @@
         <input type="search" id="toolsSearch" class="search-input" placeholder="🔍 Search tool name...">
       </div>
       <div id="toolsGrid" class="tools-grid"></div>
+      <input type="file" id="toolCardCameraInput" accept="image/*" capture="environment" hidden>
       <p id="toolsEmptyState" class="empty-state" style="display:none;"></p>
       <p id="toolsTotal" class="status-bar"></p>
     </div>
@@ -590,6 +591,19 @@
           <input type="file" id="toolChoosePhotoInput" accept="image/*" hidden>
         </div>
 
+        <!-- More photos of the same tool, e.g. one for each driller. Each
+             photo is saved as soon as it is taken (no reason needed). -->
+        <div id="toolMorePhotos">
+          <label>More Photos <span id="toolPhotosCount" class="hint-inline"></span></label>
+          <div id="toolPhotosStrip" class="tool-photos-strip"></div>
+          <div class="image-upload-actions">
+            <button type="button" class="btn btn-blue" id="toolAddPhotoTakeBtn">📷 Add Photo</button>
+            <button type="button" class="btn btn-blue" id="toolAddPhotoChooseBtn">🖼️ Add from Gallery</button>
+            <input type="file" id="toolAddPhotoTakeInput" accept="image/*" capture="environment" hidden>
+            <input type="file" id="toolAddPhotoChooseInput" accept="image/*" multiple hidden>
+          </div>
+        </div>
+
         <div id="toolReasonBox" style="display:none;">
           <label for="toolReason">Reason <span class="required-mark" id="toolReasonRequired">*</span><span id="toolReasonOptional" class="hint-inline"> (optional)</span></label>
           <input type="text" id="toolReason" maxlength="200" autocomplete="off" placeholder="One line, e.g. 1 broken at site / given to Kamal">
@@ -604,6 +618,15 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- ===================== TOOL PHOTO VIEWER ===================== -->
+  <div id="toolPhotoViewer" class="photo-viewer" aria-hidden="true">
+    <button type="button" class="photo-viewer-close" id="toolViewerClose" aria-label="Close">✖</button>
+    <button type="button" class="photo-viewer-nav photo-viewer-prev" id="toolViewerPrev" aria-label="Previous photo">‹</button>
+    <img id="toolViewerImg" alt="">
+    <button type="button" class="photo-viewer-nav photo-viewer-next" id="toolViewerNext" aria-label="Next photo">›</button>
+    <div class="photo-viewer-caption" id="toolViewerCaption"></div>
   </div>
 
   <!-- ===================== SIM STOCK MODAL ===================== -->
@@ -890,6 +913,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=35"></script>
+  <script src="js/dashboard.js?v=36"></script>
 </body>
 </html>

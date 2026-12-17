@@ -3,6 +3,10 @@ const router = express.Router();
 const db = require("../dbFunctions");
 const requireAuth = require("../middleware/requireAuth");
 const requireAdmin = require("../middleware/requireAdmin");
+const fs = require("fs");
+const path = require("path");
+const github = require("../githubImages");
+const { imagesDir } = require("./images");
 
 // Tools:
 // - Everyone can add a new tool (name, count, photo) directly.
@@ -210,6 +214,123 @@ router.post("/:id/delete", requireAuth, async (req, res) => {
     serverError(res, err);
   }
 });
+
+// ---- More photos of one tool (e.g. one per driller) ----
+// Anyone can add a photo straight away (no reason): it only adds.
+// Deleting one works like deleting a tool: Admin deletes at once; anyone
+// else's delete needs a reason and waits for Admin to approve or reject.
+// A deleted photo's file also goes from GitHub, unless a product or
+// another tool still uses it.
+
+const MAX_TOOL_PHOTOS = 50;
+// Only tool photos uploaded from this app (images/tool-...), so a delete
+// can never touch a product photo.
+const TOOL_PHOTO_RE = /^images\/tool-[A-Za-z0-9._-]{1,200}\.(jpe?g|png|webp)$/i;
+
+// POST /api/tools/:id/photos { image_path } - the page uploads the photo
+// with POST /api/images/upload (kind=tool) first.
+router.post("/:id/photos", requireAuth, async (req, res) => {
+  const imagePath = String(req.body.image_path || "").trim();
+  if (!TOOL_PHOTO_RE.test(imagePath) || imagePath.includes("..")) {
+    return res.status(400).json({ error: "That photo could not be saved. Please take it again." });
+  }
+  try {
+    const tool = await db.getTool(req.params.id);
+    if (!tool) return res.status(404).json({ error: "That tool no longer exists." });
+    if (tool.photos.some((p) => p.image_path === imagePath)) {
+      return res.status(201).json(await db.getTool(tool.id)); // already added (a retried save)
+    }
+    if (tool.photos.length >= MAX_TOOL_PHOTOS) {
+      return res.status(400).json({ error: `A tool can have at most ${MAX_TOOL_PHOTOS} extra photos.` });
+    }
+    await db.addToolPhoto(tool.id, imagePath, req.user.username);
+    await db.logActivity(req.user.username, `Added Tool photo : ${tool.name} (${imagePath})`);
+    res.status(201).json(await db.getTool(tool.id));
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// Removes a photo row, logs it, and deletes its file in the background.
+// e.g. "Deleted Tool photo : Driller (images/tool-....jpg, Reason: blurry)".
+async function deletePhoto(photo, tool, username, action, note = "") {
+  await db.deleteToolPhoto(photo.id);
+  await db.logActivity(username, `${action} : ${tool.name} (${photo.image_path}${note})`);
+  removeImageFile(photo.image_path, username).catch((err) =>
+    console.error("Could not delete tool photo file:", err.message)
+  );
+}
+
+// Finds tool :id and its photo :photoId, or answers 404.
+async function findPhoto(req, res) {
+  const tool = await db.getTool(req.params.id);
+  const photo = tool && tool.photos.find((p) => String(p.id) === String(req.params.photoId));
+  if (!photo) {
+    res.status(404).json({ error: "That photo no longer exists." });
+    return {};
+  }
+  return { tool, photo };
+}
+
+const PHOTO_ALREADY_REQUESTED = "This photo already has a delete request waiting for Admin.";
+
+// POST /api/tools/:id/photos/:photoId/delete { reason } - Admin deletes at
+// once; anyone else's delete becomes a request (reason required).
+router.post("/:id/photos/:photoId/delete", requireAuth, async (req, res) => {
+  const admin = isAdmin(req.user);
+  const { error, reason } = readReason(req.body);
+  if (!admin && error) return res.status(400).json({ error });
+
+  try {
+    const { tool, photo } = await findPhoto(req, res);
+    if (!photo) return;
+
+    if (admin) {
+      await deletePhoto(photo, tool, req.user.username, "Deleted Tool photo", reason ? `, Reason: ${reason}` : "");
+      return res.json({ ...(await db.getTool(tool.id)), deleted: true });
+    }
+
+    const changed = await db.requestToolPhotoDelete(photo.id, { username: req.user.username, reason });
+    if (!changed) return res.status(409).json({ error: PHOTO_ALREADY_REQUESTED });
+    await db.logActivity(req.user.username, `Requested Tool photo delete : ${tool.name} (${photo.image_path}, Reason: ${reason})`);
+    res.json({ ...(await db.getTool(tool.id)), requested: true });
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// POST /api/tools/:id/photos/:photoId/approve | reject - Admin only.
+router.post("/:id/photos/:photoId/:decision(approve|reject)", requireAdmin, async (req, res) => {
+  try {
+    const { tool, photo } = await findPhoto(req, res);
+    if (!photo) return;
+    if (!photo.delete_requested_by) return res.status(409).json({ error: "This photo has no request waiting." });
+
+    const by = photo.delete_requested_by;
+    const reason = photo.delete_reason || "-";
+    if (req.params.decision === "approve") {
+      await deletePhoto(photo, tool, req.user.username, "Approved Tool photo delete", `; requested by ${by}, Reason: ${reason}`);
+    } else {
+      await db.clearToolPhotoRequest(photo.id);
+      await db.logActivity(req.user.username, `Rejected Tool photo delete : ${tool.name} (requested by ${by})`);
+    }
+    res.json(await db.getTool(tool.id));
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// Deletes images/<file> from GitHub and this server's disk, if nothing uses it.
+async function removeImageFile(imagePath, username) {
+  if (!TOOL_PHOTO_RE.test(imagePath) || (await db.isImageInUse(imagePath))) return;
+  const filename = imagePath.slice("images/".length);
+  try {
+    fs.unlinkSync(path.join(imagesDir, filename));
+  } catch (err) {
+    if (err.code !== "ENOENT") console.error("Could not delete local tool photo:", err.message);
+  }
+  if (github.isConfigured()) await github.deleteImage(filename, username, "tool");
+}
 
 // POST /api/tools/:id/approve - Admin only: apply the change, or delete.
 router.post("/:id/approve", requireAdmin, async (req, res) => {
