@@ -2669,39 +2669,95 @@ button {
 }
 
 
-/* ---------------- TOOLS: MORE PHOTOS ---------------- */
+/* ---------------- TOOLS: ONE FRAME PER TOOL, ALL ITS PHOTOS ---------------- */
 
-/* 📷 on each tool card: tap, take a photo, it is saved. */
-.tool-card-camera {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  z-index: 2;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  background: rgba(0, 0, 0, 0.6);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+/* Wider frames: name + count on top, every photo below, − and
+   📷 Add (+1) at the bottom. */
+.tools-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
-.tool-card-camera:active {
-  transform: scale(0.92);
+.tool-frame {
+  gap: 0;
 }
-/* How many photos the tool has (main + more). */
-.tool-photo-count {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  z-index: 1;
-  padding: 2px 7px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-  font-size: 12px;
+.tool-frame-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 4px;
+}
+.tool-frame-head .tool-card-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-size: 16px;
+}
+.tool-frame-count {
+  flex: 0 0 auto;
+  color: var(--gray);
+  font-size: 13px;
   font-weight: 700;
+}
+.tool-frame-count .tool-card-count {
+  font-size: 22px;
+  margin-left: 4px;
+}
+.tool-frame-req {
+  padding: 2px 12px 0;
+}
+.tool-frame-req .tool-req-tag {
+  margin: 0;
+}
+.tool-frame-photos {
+  flex: 1; /* keeps − / Add at the bottom of frames in the same row */
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 12px;
+  min-height: 96px;
+  align-items: center;
+}
+.tool-frame-photos img {
+  flex: 0 0 auto;
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #fff;
+  border: 2px solid rgba(255, 193, 7, 0.35);
+  cursor: zoom-in;
+}
+.tool-frame-photos img.tool-frame-requested {
+  border-color: #ef5350;
+  opacity: 0.6;
+}
+.tool-frame-nophoto {
+  color: var(--gray);
+  font-size: 13px;
+}
+.tool-frame-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 12px;
+}
+.tool-frame-meta {
+  flex: 1;
+  color: var(--gray);
+  font-size: 12px;
+}
+.tool-frame-add {
+  height: 38px;
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .tools-grid {
+    grid-template-columns: 1fr;
+  }
+  .tool-frame-photos img {
+    width: 72px;
+    height: 72px;
+  }
 }
 
 /* Thumbnails in the tool window. */

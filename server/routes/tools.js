@@ -9,7 +9,10 @@ const github = require("../githubImages");
 const { imagesDir } = require("./images");
 
 // Tools:
-// - Everyone can add a new tool (name, count, photo) directly.
+// - Everyone can add a new tool (name, photo) directly; count 1 with a
+//   photo, 0 without.
+// - The count goes UP only by adding a photo (POST /:id/photos, anyone,
+//   no reason): one photo = one piece. Photos never replace each other.
 // - After that, only Admin changes or deletes a tool directly. Anyone
 //   else's change (count, name, photo) or delete must carry a reason and
 //   becomes a request: the tool shows a "requested" tag and stays as it
@@ -92,10 +95,15 @@ router.get("/", requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/tools - add a tool (everyone, no approval needed).
+// The count only goes UP by taking a photo: one photo = one piece.
+const PHOTO_FOR_MORE = "To add one more, take its photo with 📷 (each photo adds 1 to the count).";
+
+// POST /api/tools - add a tool (everyone, no approval needed). Its count
+// starts at 1 with a photo, 0 without; more pieces are added with photos.
 router.post("/", requireAuth, async (req, res) => {
   const { error, tool } = readTool(req.body);
   if (error) return res.status(400).json({ error });
+  tool.quantity = tool.image_path ? 1 : 0;
 
   try {
     const id = await db.addTool({ ...tool, image_path: tool.image_path || null, username: req.user.username });
@@ -124,6 +132,10 @@ router.put("/:id", requireAuth, async (req, res) => {
   try {
     const before = await db.getTool(req.params.id);
     if (!before) return res.status(404).json({ error: "That tool no longer exists." });
+    // Count up and new photos only come through POST /:id/photos. Here the
+    // main photo can only be removed (null), not replaced.
+    if (tool.quantity > before.quantity) return res.status(400).json({ error: PHOTO_FOR_MORE });
+    if (tool.image_path) return res.status(400).json({ error: "New photos are added with 📷, they don't replace the old one." });
     const changes = describeChanges(before, tool);
 
     if (admin) {
@@ -159,13 +171,15 @@ router.put("/:id", requireAuth, async (req, res) => {
   }
 });
 
-// PATCH /api/tools/:id/count { change: +1 | -1 | ... } - Admin's quick
-// +/- buttons. Others change counts through PUT (a request with a reason).
+// PATCH /api/tools/:id/count { change: -1 | ... } - Admin's quick − button.
+// Others lower counts through PUT (a request with a reason). Counts go up
+// only with a photo (POST /:id/photos).
 router.patch("/:id/count", requireAdmin, async (req, res) => {
   const change = Number(req.body.change);
   if (!Number.isInteger(change) || change === 0 || Math.abs(change) > MAX_QUANTITY) {
     return res.status(400).json({ error: "Invalid count change." });
   }
+  if (change > 0) return res.status(400).json({ error: PHOTO_FOR_MORE });
 
   try {
     const before = await db.getTool(req.params.id);
@@ -216,7 +230,8 @@ router.post("/:id/delete", requireAuth, async (req, res) => {
 });
 
 // ---- More photos of one tool (e.g. one per driller) ----
-// Anyone can add a photo straight away (no reason): it only adds.
+// Anyone can add a photo straight away (no reason); each photo adds 1 to
+// the tool's count - the only way the count goes up.
 // Deleting one works like deleting a tool: Admin deletes at once; anyone
 // else's delete needs a reason and waits for Admin to approve or reject.
 // A deleted photo's file also goes from GitHub, unless a product or
@@ -243,8 +258,11 @@ router.post("/:id/photos", requireAuth, async (req, res) => {
     if (tool.photos.length >= MAX_TOOL_PHOTOS) {
       return res.status(400).json({ error: `A tool can have at most ${MAX_TOOL_PHOTOS} extra photos.` });
     }
-    await db.addToolPhoto(tool.id, imagePath, req.user.username);
-    await db.logActivity(req.user.username, `Added Tool photo : ${tool.name} (${imagePath})`);
+    await db.addToolPhoto(tool.id, imagePath, req.user.username); // also count + 1
+    await db.logActivity(
+      req.user.username,
+      `Added Tool photo : ${tool.name} (count ${tool.quantity} → ${tool.quantity + 1}, ${imagePath})`
+    );
     res.status(201).json(await db.getTool(tool.id));
   } catch (err) {
     serverError(res, err);

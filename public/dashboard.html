@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=40">
+<link rel="stylesheet" href="css/style.css?v=41">
 </head>
 <body class="app-body">
 
@@ -571,34 +571,41 @@
         <label for="toolName">Tool Name <span class="required-mark">*</span></label>
         <input type="text" id="toolName" maxlength="100" required autocomplete="off" placeholder="e.g. Drill Machine">
 
-        <label for="toolQuantity">Count <span class="required-mark">*</span></label>
-        <div class="tool-qty-input">
-          <button type="button" class="tool-qty-btn" id="toolQtyMinus" aria-label="Less">−</button>
-          <input type="number" id="toolQuantity" min="0" step="1" inputmode="numeric" required value="1">
-          <button type="button" class="tool-qty-btn" id="toolQtyPlus" aria-label="More">+</button>
+        <!-- Count goes UP only by taking a photo (one photo = one piece).
+             − lowers it (Admin at once, others as a request). -->
+        <div id="toolCountBlock">
+          <label for="toolQuantity">Count <span class="hint-inline">(+ takes a photo)</span></label>
+          <div class="tool-qty-input">
+            <button type="button" class="tool-qty-btn" id="toolQtyMinus" aria-label="Less">−</button>
+            <input type="number" id="toolQuantity" min="0" step="1" inputmode="numeric" required value="1" readonly>
+            <button type="button" class="tool-qty-btn" id="toolQtyPlus" aria-label="Take a photo to add one more">+</button>
+          </div>
         </div>
 
-        <label>Photo</label>
-        <div class="tool-photo-box" id="toolPhotoBox">
-          <img id="toolPhotoPreview" alt="" style="display:none;">
-          <span id="toolPhotoEmpty">🛠️<br><small>No photo</small></span>
-        </div>
-        <div class="image-upload-actions">
-          <button type="button" class="btn btn-blue" id="toolTakePhotoBtn">📷 Take Photo</button>
-          <button type="button" class="btn btn-blue" id="toolChoosePhotoBtn">🖼️ Choose</button>
-          <button type="button" class="btn btn-gray" id="toolRemovePhotoBtn">✖ Remove</button>
-          <input type="file" id="toolTakePhotoInput" accept="image/*" capture="environment" hidden>
-          <input type="file" id="toolChoosePhotoInput" accept="image/*" hidden>
+        <!-- New tool: its first photo. Count starts at 1 with it (0 without). -->
+        <div id="toolMainPhotoBlock">
+          <label>Photo <span class="hint-inline">(count starts at 1 with the photo)</span></label>
+          <div class="tool-photo-box" id="toolPhotoBox">
+            <img id="toolPhotoPreview" alt="" style="display:none;">
+            <span id="toolPhotoEmpty">🛠️<br><small>No photo</small></span>
+          </div>
+          <div class="image-upload-actions">
+            <button type="button" class="btn btn-blue" id="toolTakePhotoBtn">📷 Take Photo</button>
+            <button type="button" class="btn btn-blue" id="toolChoosePhotoBtn">🖼️ Choose</button>
+            <button type="button" class="btn btn-gray" id="toolRemovePhotoBtn">✖ Remove</button>
+            <input type="file" id="toolTakePhotoInput" accept="image/*" capture="environment" hidden>
+            <input type="file" id="toolChoosePhotoInput" accept="image/*" hidden>
+          </div>
         </div>
 
-        <!-- More photos of the same tool, e.g. one for each driller. Each
-             photo is saved as soon as it is taken (no reason needed). -->
+        <!-- Saved tool: all its photos. Each new photo is saved at once
+             (no reason needed) and adds 1 to the count. -->
         <div id="toolMorePhotos">
-          <label>More Photos <span id="toolPhotosCount" class="hint-inline"></span></label>
+          <label>Photos <span id="toolPhotosCount" class="hint-inline"></span></label>
           <div id="toolPhotosStrip" class="tool-photos-strip"></div>
           <div class="image-upload-actions">
-            <button type="button" class="btn btn-blue" id="toolAddPhotoTakeBtn">📷 Add Photo</button>
-            <button type="button" class="btn btn-blue" id="toolAddPhotoChooseBtn">🖼️ Add from Gallery</button>
+            <button type="button" class="btn btn-blue" id="toolAddPhotoTakeBtn">📷 Add Photo (+1)</button>
+            <button type="button" class="btn btn-blue" id="toolAddPhotoChooseBtn">🖼️ From Gallery (+1 each)</button>
             <input type="file" id="toolAddPhotoTakeInput" accept="image/*" capture="environment" hidden>
             <input type="file" id="toolAddPhotoChooseInput" accept="image/*" multiple hidden>
           </div>
@@ -913,6 +920,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=36"></script>
+  <script src="js/dashboard.js?v=37"></script>
 </body>
 </html>

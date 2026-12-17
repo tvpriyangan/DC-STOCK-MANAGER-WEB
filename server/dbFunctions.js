@@ -621,13 +621,29 @@ const DatabaseFunctions = {
     return result.affectedRows;
   },
 
+  // One photo = one more piece: saves the photo and adds 1 to the count,
+  // together (both or neither).
   async addToolPhoto(toolId, imagePath, username) {
     await this.ensureToolsTable();
-    const [result] = await pool.query(
-      `INSERT INTO tool_photos (tool_id, image_path, added_by) VALUES (?, ?, ?)`,
-      [toolId, imagePath, username]
-    );
-    return result.insertId;
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.query(
+        `INSERT INTO tool_photos (tool_id, image_path, added_by) VALUES (?, ?, ?)`,
+        [toolId, imagePath, username]
+      );
+      await conn.query(
+        `UPDATE tools SET quantity = quantity + 1, updated_by = ? WHERE id = ?`,
+        [username, toolId]
+      );
+      await conn.commit();
+      return result.insertId;
+    } catch (err) {
+      await conn.rollback().catch(() => {});
+      throw err;
+    } finally {
+      conn.release();
+    }
   },
 
   async deleteToolPhoto(photoId) {
