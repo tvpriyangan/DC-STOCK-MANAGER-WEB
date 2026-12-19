@@ -17,4 +17,14 @@ router.get("/", requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/activity/count - how many history rows are saved in total
+router.get("/count", requireAuth, async (req, res) => {
+  try {
+    res.json({ total: await db.countActivities() });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+});
+
 module.exports = router;

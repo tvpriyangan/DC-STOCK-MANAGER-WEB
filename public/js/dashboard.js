@@ -873,6 +873,47 @@ function initHistoryModal() {
     timer = setTimeout(loadHistory, 250);
   });
   type.addEventListener('change', loadHistory);
+
+  document.getElementById('historyNoticeClose').addEventListener('click', () => {
+    const notice = document.getElementById('historyNotice');
+    localStorage.setItem('dc_history_notice', notice.dataset.milestone);
+    notice.hidden = true;
+  });
+  window.addEventListener('resize', placeHistoryNotice);
+  checkHistoryCount();
+}
+
+// Says "You reached 500 history" under the History button, then again at
+// 1,000, 1,500... Closing it hides it on this device until the next 500.
+// Only a message: history rows are never deleted.
+const HISTORY_NOTICE_EVERY = 500;
+
+async function checkHistoryCount() {
+  try {
+    const { total } = await API.get('/activity/count');
+    document.getElementById('historySaved').textContent =
+      `💾 ${total.toLocaleString()} history rows saved in total. Nothing is deleted.`;
+    const milestone = Math.floor(total / HISTORY_NOTICE_EVERY) * HISTORY_NOTICE_EVERY;
+    const notice = document.getElementById('historyNotice');
+    notice.hidden = milestone <= Number(localStorage.getItem('dc_history_notice') || 0);
+    notice.dataset.milestone = milestone;
+    document.getElementById('historyNoticeText').textContent = `You reached ${milestone.toLocaleString()} history`;
+    placeHistoryNotice();
+  } catch (err) {
+    console.error('Could not count history:', err.message); // only a message - the app works without it
+  }
+}
+
+function placeHistoryNotice() {
+  const notice = document.getElementById('historyNotice');
+  if (notice.hidden) return;
+  const header = document.querySelector('.app-header').getBoundingClientRect();
+  const btn = document.getElementById('historyBtn').getBoundingClientRect();
+  const center = btn.left - header.left + btn.width / 2;
+  const left = Math.max(8, Math.min(center - notice.offsetWidth / 2, header.width - notice.offsetWidth - 8));
+  notice.style.left = left + 'px';
+  notice.style.top = btn.bottom - header.top + 8 + 'px';
+  notice.style.setProperty('--arrow-x', center - left + 'px');
 }
 
 // Opens with the main search bar's text (or the selected product's name)
@@ -883,6 +924,7 @@ async function openHistoryModal() {
   document.getElementById('historySearch').value = mainKeyword || (selected ? selected.product_name : '');
   document.getElementById('historyType').value = '';
   document.getElementById('historyModal').classList.add('open');
+  checkHistoryCount();
   await loadHistory();
 }
 

@@ -293,6 +293,11 @@ const DatabaseFunctions = {
     return rows;
   },
 
+  async countActivities() {
+    const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM activity_log`);
+    return Number(total);
+  },
+
   // Monthly Stock IN / Stock OUT totals of one product (the "Running"
   // button), added up from the "Stock IN : Name (10 -> 15)" lines that every
   // stock update writes to activity_log. Lines only hold the product's name,
