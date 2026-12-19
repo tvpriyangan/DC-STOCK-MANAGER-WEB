@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initWifiFormModal();
   initSimModal();
   initSimFormModal();
+  initRunningModal();
   initToolsModal();
   initToolFormModal();
   initToolPhotos();
@@ -1163,6 +1164,212 @@ function openCustomerBillFormModal() {
   document.getElementById('cbBillDate').value = new Date().toISOString().slice(0, 10);
   document.getElementById('customerBillFormError').textContent = '';
   document.getElementById('customerBillFormModal').classList.add('open');
+}
+
+// ================= RUNNING (MONTHLY ANALYSIS) MODAL =================
+// Pick a material, then see its Stock IN (purchase) and Stock OUT (sale)
+// quantities month by month, as totals, a line graph and a table.
+
+let runningProducts = [];
+let runningData = null;
+let runningRequestId = 0; // ignores answers for a material you've already left
+
+function initRunningModal() {
+  const overlay = document.getElementById('runningModal');
+  document.getElementById('runningBtn').addEventListener('click', openRunningModal);
+  document.getElementById('runningCloseBtn').addEventListener('click', () => {
+    runningRequestId++;
+    overlay.classList.remove('open');
+  });
+  document.getElementById('runningSearch').addEventListener('input', renderRunningList);
+  document.getElementById('runningBackBtn').addEventListener('click', showRunningPicker);
+  document.getElementById('runningPeriod').addEventListener('change', renderRunningDetail);
+  document.getElementById('runningList').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-id]');
+    const product = item && runningProducts.find((p) => p.id === Number(item.dataset.id));
+    if (product) openRunningDetail(product);
+  });
+  window.addEventListener('resize', () => {
+    if (overlay.classList.contains('open') && runningData) renderRunningDetail();
+  });
+}
+
+function showRunningPicker() {
+  runningRequestId++;
+  runningData = null;
+  document.getElementById('runningDetail').hidden = true;
+  document.getElementById('runningPicker').hidden = false;
+}
+
+async function openRunningModal() {
+  showRunningPicker();
+  const requestId = runningRequestId;
+  const total = document.getElementById('runningTotal');
+  document.getElementById('runningSearch').value = '';
+  document.getElementById('runningList').innerHTML = '';
+  total.textContent = 'Loading...';
+  document.getElementById('runningModal').classList.add('open');
+  try {
+    const rows = await API.get('/products');
+    if (requestId !== runningRequestId) return;
+    runningProducts = rows;
+    renderRunningList();
+  } catch (err) {
+    if (requestId === runningRequestId) total.textContent = 'Error loading materials: ' + err.message;
+  }
+}
+
+function renderRunningList() {
+  const words = document.getElementById('runningSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = runningProducts.filter((p) => {
+    const text = `${p.category} ${p.product_name}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+  document.getElementById('runningList').innerHTML = rows.map((p) => `
+    <button type="button" class="running-item" data-id="${p.id}">
+      <span class="running-item-name">${escapeHtml(p.product_name)}<small>${escapeHtml(p.category)} · ${escapeHtml(p.condition)}</small></span>
+      <span class="running-item-stock">Stock ${p.stock_count}</span>
+    </button>`).join('');
+  document.getElementById('runningTotal').textContent = rows.length
+    ? `${rows.length} material(s) · Tap one to see its monthly analysis`
+    : 'No matching materials found.';
+}
+
+async function openRunningDetail(product) {
+  showRunningPicker();
+  const requestId = runningRequestId;
+  const message = document.getElementById('runningMessage');
+  document.getElementById('runningPicker').hidden = true;
+  document.getElementById('runningDetail').hidden = false;
+  document.getElementById('runningResults').hidden = true;
+  document.getElementById('runningName').textContent = product.product_name;
+  document.getElementById('runningMeta').textContent = `${product.category} · ${product.condition}`;
+  message.textContent = 'Loading...';
+  message.hidden = false;
+  document.getElementById('runningModal').querySelector('.modal').scrollTop = 0;
+  try {
+    const data = await API.get(`/products/${product.id}/monthly`);
+    if (requestId !== runningRequestId) return;
+    runningData = data;
+    renderRunningDetail();
+  } catch (err) {
+    if (requestId === runningRequestId) message.textContent = 'Error loading analysis: ' + err.message;
+  }
+}
+
+// Every month from the first stock update to now, including months with no
+// movement; limit = how many of the latest months to keep (0 = all).
+function runningMonths(data, limit) {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const byMonth = new Map(data.months.map((m) => [m.month, m]));
+  const last = data.months[data.months.length - 1].month;
+  const end = last > thisMonth ? last : thisMonth;
+  const list = [];
+  let closing = null;
+  let [year, month] = data.months[0].month.split('-').map(Number);
+  for (;;) {
+    const key = `${year}-${String(month).padStart(2, '0')}`;
+    if (key > end) break;
+    const found = byMonth.get(key);
+    if (found) closing = found.closing;
+    list.push({
+      label: new Date(year, month - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }),
+      in: found ? found.in : 0,
+      out: found ? found.out : 0,
+      closing: key === end ? data.product.stock_count : closing
+    });
+    month++;
+    if (month > 12) { month = 1; year++; }
+  }
+  return limit ? list.slice(-limit) : list;
+}
+
+function renderRunningDetail() {
+  if (!runningData) return;
+  const message = document.getElementById('runningMessage');
+  const results = document.getElementById('runningResults');
+  if (!runningData.months.length) {
+    message.textContent = 'No Stock IN or Stock OUT recorded for this material yet.';
+    message.hidden = false;
+    results.hidden = true;
+    return;
+  }
+  message.hidden = true;
+  results.hidden = false;
+
+  const months = runningMonths(runningData, Number(document.getElementById('runningPeriod').value));
+  const shared = runningData.sameNameCount > 1;
+  const sum = (key) => months.reduce((t, m) => t + m[key], 0).toLocaleString();
+  document.getElementById('runningIn').textContent = sum('in');
+  document.getElementById('runningOut').textContent = sum('out');
+  document.getElementById('runningStock').textContent = runningData.product.stock_count.toLocaleString();
+
+  // Newest month first in the table; the graph runs oldest to newest.
+  document.getElementById('runningTableBody').innerHTML = [...months].reverse().map((m) => `
+    <tr><td>${m.label}</td><td>${m.in.toLocaleString()}</td><td>${m.out.toLocaleString()}</td><td>${shared ? '—' : m.closing.toLocaleString()}</td></tr>`).join('');
+  document.getElementById('runningNote').textContent =
+    (shared ? `⚠️ ${runningData.sameNameCount} products have this same name, so their purchases and sales are added together here. ` : '') +
+    'Quantities come from Stock IN and Stock OUT updates. Stock typed in Add or Update Product is not counted as a purchase or sale.';
+
+  drawRunningChart(document.getElementById('runningChart'), months);
+}
+
+function drawRunningChart(box, months) {
+  const width = Math.max(box.clientWidth, 240);
+  const height = 190;
+  const pad = { top: 12, right: 24, bottom: 26, left: 40 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  // Round axis step (1, 2, 5, 10, 20...) giving about four grid lines.
+  const max = Math.max(1, ...months.map((m) => Math.max(m.in, m.out)));
+  const power = Math.pow(10, Math.floor(Math.log10(max / 4)));
+  const step = Math.max(1, [1, 2, 5, 10].map((n) => n * power).find((n) => n * 4 >= max));
+  const top = Math.ceil(max / step) * step;
+
+  const x = (i) => pad.left + (months.length === 1 ? plotW / 2 : (i * plotW) / (months.length - 1));
+  const y = (v) => pad.top + plotH - (v / top) * plotH;
+
+  let grid = '';
+  for (let v = 0; v <= top; v += step) {
+    grid += `<line class="running-grid" x1="${pad.left}" x2="${width - pad.right}" y1="${y(v)}" y2="${y(v)}"/>
+      <text class="running-axis" x="${pad.left - 8}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString()}</text>`;
+  }
+  // Skip some month names when they wouldn't fit; the latest always shows.
+  const every = Math.ceil(months.length / Math.max(1, Math.floor(plotW / 52)));
+  const labels = months.map((m, i) => (months.length - 1 - i) % every ? '' :
+    `<text class="running-axis" x="${x(i)}" y="${height - 6}" text-anchor="middle">${m.label.replace(/ \d\d(\d\d)$/, " '$1")}</text>`).join('');
+  const series = (key) => `<polyline class="running-line running-line-${key}" points="${months.map((m, i) => `${x(i)},${y(m[key])}`).join(' ')}"/>` +
+    months.map((m, i) => `<circle class="running-dot running-dot-${key}" cx="${x(i)}" cy="${y(m[key])}" r="4"/>`).join('');
+
+  box.innerHTML = `<svg width="${width}" height="${height}" role="img" aria-label="Monthly purchase and sale quantities; the table below has the same numbers">
+      ${grid}${labels}<line class="running-cross" y1="${pad.top}" y2="${pad.top + plotH}" visibility="hidden"/>${series('in')}${series('out')}
+    </svg><div class="running-tip" hidden></div>`;
+
+  // Touch or move over the graph to read the nearest month.
+  const svg = box.querySelector('svg');
+  const cross = box.querySelector('.running-cross');
+  const tip = box.querySelector('.running-tip');
+  const show = (e) => {
+    const px = e.clientX - svg.getBoundingClientRect().left;
+    const i = months.length === 1 ? 0
+      : Math.min(months.length - 1, Math.max(0, Math.round(((px - pad.left) / plotW) * (months.length - 1))));
+    const m = months[i];
+    cross.setAttribute('x1', x(i));
+    cross.setAttribute('x2', x(i));
+    cross.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${m.label}</b><span><i class="running-key running-key-in"></i>Purchase ${m.in.toLocaleString()}</span><span><i class="running-key running-key-out"></i>Sale ${m.out.toLocaleString()}</span>`;
+    tip.hidden = false;
+    const left = x(i) + 12 + tip.offsetWidth > width ? x(i) - 12 - tip.offsetWidth : x(i) + 12;
+    tip.style.left = Math.max(0, left) + 'px';
+  };
+  svg.addEventListener('pointermove', show);
+  svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointerleave', () => {
+    tip.hidden = true;
+    cross.setAttribute('visibility', 'hidden');
+  });
 }
 
 // ================= WIFI NUMBERS MODAL =================

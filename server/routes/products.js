@@ -9,6 +9,7 @@ const router = express.Router();
 const pool = require('../db');
 const requireAdmin = require('../middleware/requireAdmin');
 const requireAuth = require('../middleware/requireAuth');
+const db = require('../dbFunctions');
 
 // Product images live in public/images (in GitHub). Add/Update just stores
 // the path - either one picked from the dropdown or one returned by
@@ -136,6 +137,18 @@ router.get('/:id', async (req, res) => {
     const [rows] = await pool.query('SELECT * FROM product WHERE id = ?', [req.params.id]);
     if (rows.length === 0) return res.status(404).json({ error: 'Product not found.' });
     res.json(rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+});
+
+// ---------- MONTHLY STOCK IN / OUT (the "Running" button) ----------
+router.get('/:id/monthly', requireAuth, async (req, res) => {
+  try {
+    const result = await db.getProductMonthly(req.params.id);
+    if (!result) return res.status(404).json({ error: 'Product not found.' });
+    res.json(result);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });

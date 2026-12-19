@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>DC Stock Manager</title>
 <link rel="icon" type="image/jpeg" href="images/logo_v2.jpeg">
-<link rel="stylesheet" href="css/style.css?v=41">
+<link rel="stylesheet" href="css/style.css?v=42">
 </head>
 <body class="app-body">
 
@@ -42,6 +42,7 @@
       <button id="customerBillBtn" class="btn btn-dark-gray btn-sm" title="Customer Bill"><span class="btn-icon">🧾</span><span class="btn-label"> Customer Bill</span></button>
       <button id="wifiBtn" class="btn btn-dark-green btn-sm" title="Wifi Numbers"><span class="btn-icon">📶</span><span class="btn-label"> Wifi Numbers</span></button>
       <button id="simStockBtn" class="btn btn-dark-purple btn-sm" title="SIM Stock"><span class="btn-icon">📱</span><span class="btn-label"> SIM Stock</span></button>
+      <button id="runningBtn" class="btn btn-gradient-gray btn-sm" title="Running"><span class="btn-icon">📈</span><span class="btn-label"> Running</span></button>
       <button id="usersBtn" style="display:none" class="btn btn-green btn-sm" title="Users"><span class="btn-icon">👥</span><span class="btn-label"> Users</span></button>
     </div>
     <button id="logoutBtn" class="btn btn-red logout-btn" title="Logout">🚪 Logout</button>
@@ -485,6 +486,59 @@
     </div>
   </div>
 
+  <!-- ===================== RUNNING (MONTHLY ANALYSIS) MODAL ===================== -->
+  <div id="runningModal" class="modal-overlay">
+    <div class="modal modal-wide">
+      <div class="modal-header-row">
+        <h3>📈 RUNNING</h3>
+        <button class="btn btn-red btn-sm" id="runningCloseBtn">❌ Close</button>
+      </div>
+
+      <!-- Step 1: choose a material -->
+      <div id="runningPicker">
+        <input type="search" id="runningSearch" class="search-input running-search" placeholder="🔍 Search material name...">
+        <div id="runningList" class="running-list"></div>
+        <p id="runningTotal" class="status-bar"></p>
+      </div>
+
+      <!-- Step 2: that material's months -->
+      <div id="runningDetail" hidden>
+        <div class="running-controls">
+          <button class="btn btn-gray btn-sm" id="runningBackBtn">⬅ Materials</button>
+          <select id="runningPeriod" aria-label="Period">
+            <option value="6">Last 6 months</option>
+            <option value="12" selected>Last 12 months</option>
+            <option value="0">All months</option>
+          </select>
+        </div>
+        <h4 id="runningName" class="running-name"></h4>
+        <p id="runningMeta" class="running-meta"></p>
+        <p id="runningMessage" class="empty-state" hidden></p>
+        <div id="runningResults" hidden>
+          <div class="running-tiles">
+            <div class="running-tile"><span><i class="running-key running-key-in"></i>Total Purchase</span><strong id="runningIn"></strong></div>
+            <div class="running-tile"><span><i class="running-key running-key-out"></i>Total Sale</span><strong id="runningOut"></strong></div>
+            <div class="running-tile"><span>Stock Now</span><strong id="runningStock"></strong></div>
+          </div>
+          <div class="running-chart-box">
+            <div class="running-legend">
+              <span><i class="running-key running-key-in"></i>In Stock (Purchase)</span>
+              <span><i class="running-key running-key-out"></i>Out Stock (Sale)</span>
+            </div>
+            <div id="runningChart" class="running-chart"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="product-table running-table">
+              <thead><tr><th>Month</th><th>Purchase</th><th>Sale</th><th>Stock Left</th></tr></thead>
+              <tbody id="runningTableBody"></tbody>
+            </table>
+          </div>
+          <p id="runningNote" class="running-meta"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================== WIFI NUMBERS MODAL ===================== -->
   <div id="wifiModal" class="modal-overlay">
     <div class="modal modal-wide">
@@ -920,6 +974,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="js/api.js?v=17"></script>
-  <script src="js/dashboard.js?v=37"></script>
+  <script src="js/dashboard.js?v=38"></script>
 </body>
 </html>

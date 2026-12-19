@@ -219,6 +219,12 @@ button {
   background: #4a1d7a;
 }
 
+/* .btn.: the shared glass shine (background-image on .btn, further down)
+   would otherwise replace this gradient. */
+.btn.btn-gradient-gray {
+  background: linear-gradient(135deg, #a3aab4 0%, #69717c 50%, #3b4149 100%);
+}
+
 /* ---------------- APP HEADER ---------------- */
 
 .app-header {
@@ -2883,4 +2889,216 @@ button {
   text-align: center;
   color: #fff;
   font-size: 14px;
+}
+
+/* ---------------- RUNNING (MONTHLY ANALYSIS) WINDOW ---------------- */
+
+.running-search {
+  width: 100%;
+}
+.running-list {
+  margin-top: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #14181c;
+}
+.running-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 1px solid #2a2f34;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.running-item:hover,
+.running-item:focus-visible {
+  background: #262c33;
+}
+.running-item-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.running-item-name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--gray);
+  font-size: 12px;
+}
+.running-item-stock {
+  flex: 0 0 auto;
+  color: var(--gray);
+  font-size: 12px;
+}
+
+.running-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.modal .running-controls select {
+  width: auto;
+}
+.running-name {
+  margin: 14px 0 2px;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.running-meta {
+  margin: 0 0 12px;
+  color: var(--gray);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.running-table + .running-meta,
+#runningNote {
+  margin: 10px 0 0;
+}
+
+.running-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.running-tile {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #222;
+}
+.running-tile span {
+  color: var(--gray);
+  font-size: 12px;
+}
+.running-tile strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 22px;
+}
+
+.running-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.running-key-in {
+  background: #3987e5;
+}
+.running-key-out {
+  background: #d95926;
+}
+
+.running-chart-box {
+  margin: 12px 0;
+}
+.running-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 6px;
+  color: #ddd;
+  font-size: 12px;
+}
+.running-chart {
+  position: relative;
+}
+.running-chart svg {
+  display: block;
+  touch-action: pan-y;
+}
+.running-grid {
+  stroke: #3d3d3d;
+}
+.running-cross {
+  stroke: #8a8a8a;
+}
+.running-axis {
+  fill: var(--gray);
+  font-size: 11px;
+}
+.running-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.running-line-in {
+  stroke: #3987e5;
+}
+.running-line-out {
+  stroke: #d95926;
+}
+.running-dot {
+  stroke: #2b2b2b;
+  stroke-width: 2;
+}
+.running-dot-in {
+  fill: #3987e5;
+}
+.running-dot-out {
+  fill: #d95926;
+}
+.running-tip {
+  position: absolute;
+  top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #111;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.running-tip span {
+  display: block;
+  margin-top: 3px;
+}
+
+.product-table.running-table {
+  min-width: 0;
+}
+.running-table tbody tr {
+  cursor: default;
+}
+.running-table th:nth-child(n + 2),
+.running-table td:nth-child(n + 2) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .running-tile {
+    padding: 8px;
+  }
+  .running-tile strong {
+    font-size: 18px;
+  }
+}
+
+/* Tablets / small laptops: icon-only small header buttons, so the whole row
+   (incl. Logout) fits. The name is still in each button's title. */
+@media (min-width: 721px) and (max-width: 1240px) {
+  .header-actions .btn .btn-label {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 900px) {
+  .header-actions {
+    gap: 4px;
+  }
+  .header-actions .glass-dark .glass-btn-label,
+  .header-vairavar {
+    display: none;
+  }
 }

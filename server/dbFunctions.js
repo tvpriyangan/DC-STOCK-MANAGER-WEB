@@ -293,6 +293,57 @@ const DatabaseFunctions = {
     return rows;
   },
 
+  // Monthly Stock IN / Stock OUT totals of one product (the "Running"
+  // button), added up from the "Stock IN : Name (10 -> 15)" lines that every
+  // stock update writes to activity_log. Lines only hold the product's name,
+  // so products sharing a name also share their totals (sameNameCount > 1).
+  // closing = stock after the month's last update. Returns null if the
+  // product doesn't exist.
+  async getProductMonthly(id) {
+    const [products] = await pool.query(
+      `SELECT id, category, product_name, \`condition\`, stock_count FROM product WHERE id = ?`,
+      [id]
+    );
+    const product = products[0];
+    if (!product) return null;
+
+    const [[{ same }]] = await pool.query(
+      `SELECT COUNT(*) AS same FROM product WHERE product_name = ?`,
+      [product.product_name]
+    );
+    const inStart = `Stock IN : ${product.product_name} (`;
+    const outStart = `Stock OUT : ${product.product_name} (`;
+    const [rows] = await pool.query(
+      `SELECT created_at, activity FROM activity_log
+       WHERE LEFT(activity, CHAR_LENGTH(?)) = ? OR LEFT(activity, CHAR_LENGTH(?)) = ?
+       ORDER BY id`,
+      [inStart, inStart, outStart, outStart]
+    );
+
+    const months = new Map();
+    for (const row of rows) {
+      const line = row.activity.split(" | Comment: ")[0];
+      const start = line.startsWith(inStart) ? inStart : line.startsWith(outStart) ? outStart : null;
+      if (!start) continue;
+      // Only "10 -> 15)" may follow, so "Camera" doesn't pick up "Camera (White)".
+      const m = /^(-?\d+)\s*\u2192\s*(-?\d+)\)\s*$/.exec(line.slice(start.length));
+      if (!m) continue;
+      const key = String(row.created_at).slice(0, 7); // "2026-12"
+      if (!months.has(key)) months.set(key, { month: key, in: 0, out: 0, closing: null });
+      const month = months.get(key);
+      const change = Math.abs(Number(m[2]) - Number(m[1]));
+      if (start === inStart) month.in += change;
+      else month.out += change;
+      month.closing = Number(m[2]);
+    }
+
+    return {
+      product,
+      sameNameCount: Number(same),
+      months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    };
+  },
+
   async logActivity(username, activity) {
     await pool.query(
       `INSERT INTO activity_log (username, activity) VALUES (?, ?)`,
