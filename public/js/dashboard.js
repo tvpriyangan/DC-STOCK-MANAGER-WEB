@@ -942,7 +942,7 @@ async function loadHistory() {
   const type = document.getElementById('historyType').value;
   const requestId = ++historyRequestId;
   try {
-    const params = new URLSearchParams({ limit: 400 });
+    const params = new URLSearchParams({ limit: 1000 });
     if (keyword) params.set('q', keyword);
     if (type) params.set('type', type);
     const rows = await API.get('/activity?' + params.toString());

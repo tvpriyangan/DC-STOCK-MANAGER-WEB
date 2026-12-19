@@ -259,7 +259,7 @@ const DatabaseFunctions = {
 
   // type: "used" (Stock OUT), "in" (Stock IN), "invoice", "product" (add/update/delete)
   // hideAdminInvoices: staff don't see "Created Invoice" lines logged by Admins.
-  async getRecentActivities(limit = 400, keyword = "", type = "", hideAdminInvoices = false) {
+  async getRecentActivities(limit = 1000, keyword = "", type = "", hideAdminInvoices = false) {
     let sql = `
       SELECT created_at, username, activity
       FROM activity_log
