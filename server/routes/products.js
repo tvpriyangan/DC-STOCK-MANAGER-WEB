@@ -143,8 +143,8 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// ---------- MONTHLY STOCK IN / OUT (the "Running" button) ----------
-router.get('/:id/monthly', requireAuth, async (req, res) => {
+// ---------- MONTHLY STOCK IN / OUT (the "Running" button, Admin only) ----------
+router.get('/:id/monthly', requireAdmin, async (req, res) => {
   try {
     const result = await db.getProductMonthly(req.params.id);
     if (!result) return res.status(404).json({ error: 'Product not found.' });

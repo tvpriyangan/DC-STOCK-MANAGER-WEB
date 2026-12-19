@@ -32,7 +32,7 @@ function applyRolePermissions() {
   // gets their "Add" buttons (see openCustomerBillModal / openWifiModal).
   // These start hidden in dashboard.html (so staff never see them flash up
   // while the page loads); Admin gets them shown here.
-  ['addBtn', 'updateBtn', 'deleteBtn', 'usersBtn', 'valuationBtn'].forEach((id) => {
+  ['addBtn', 'updateBtn', 'deleteBtn', 'usersBtn', 'valuationBtn', 'runningBtn'].forEach((id) => {
     document.getElementById(id).style.display = isAdmin ? '' : 'none';
   });
 }
