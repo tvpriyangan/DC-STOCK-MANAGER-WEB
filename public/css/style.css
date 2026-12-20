@@ -1561,6 +1561,24 @@ button {
   align-items: flex-start;
 }
 
+/* Website QR code, right corner of the footer. Kept on white so it scans. */
+.inv-footer > .inv-qr {
+  flex: 0 0 110px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #0c2340;
+}
+.inv-qr img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+}
+.inv-qr span {
+  white-space: nowrap;
+}
+
 /* ===== ACTIONS + SEARCH DROPDOWN (screen only) ===== */
 .invoice-actions {
   display: flex;
